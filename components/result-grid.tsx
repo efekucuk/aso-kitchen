@@ -56,9 +56,9 @@ export function ResultGrid({
       <div
         className={`grid gap-5 ${
           results.length === 1
-            ? "grid-cols-1 max-w-[320px]"
+            ? "grid-cols-1 max-w-[400px]"
             : results.length === 2
-            ? "grid-cols-2 max-w-[640px]"
+            ? "grid-cols-2 max-w-[800px]"
             : "grid-cols-2 sm:grid-cols-3 max-w-[960px]"
         }`}
       >

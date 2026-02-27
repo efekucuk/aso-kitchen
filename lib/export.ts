@@ -65,7 +65,7 @@ export async function exportPack(
   const url = URL.createObjectURL(content);
   const a = document.createElement("a");
   a.href = url;
-  const prefix = appName || "iconforge";
+  const prefix = appName || "aso-kitchen";
   a.download = `${prefix}-${pack.id}-${Date.now()}.zip`;
   a.click();
   URL.revokeObjectURL(url);
@@ -84,7 +84,7 @@ export async function downloadAllAsZip(
       try {
         const response = await fetch(imageUrl);
         const blob = await response.blob();
-        zip.file(`iconforge-${index + 1}.png`, blob);
+        zip.file(`aso-kitchen-${index + 1}.png`, blob);
       } catch {
         // Skip failed downloads
       }
@@ -95,7 +95,7 @@ export async function downloadAllAsZip(
   const url = URL.createObjectURL(content);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `iconforge-batch-${Date.now()}.zip`;
+  a.download = `aso-kitchen-batch-${Date.now()}.zip`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -135,7 +135,7 @@ export async function exportAllSizes(
   const url = URL.createObjectURL(content);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${appName || "iconforge"}-all-sizes-${Date.now()}.zip`;
+  a.download = `${appName || "aso-kitchen"}-all-sizes-${Date.now()}.zip`;
   a.click();
   URL.revokeObjectURL(url);
 }

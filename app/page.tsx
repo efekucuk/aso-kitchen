@@ -1,5 +1,5 @@
-import { IconForge } from "@/components/icon-forge";
+import { ASOKitchen } from "@/components/aso-kitchen";
 
 export default function Home() {
-  return <IconForge />;
+  return <ASOKitchen />;
 }

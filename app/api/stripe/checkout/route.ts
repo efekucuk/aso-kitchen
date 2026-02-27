@@ -1,0 +1,71 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { getOrCreateCustomer, createCheckoutSession, createTopupCheckoutSession } from "@/lib/stripe";
+import { db } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
+import { apiError, ErrorCode } from "@/lib/errors";
+
+export async function POST(request: NextRequest) {
+  const authResult = await requireAuth();
+  if (isAuthError(authResult)) return authResult;
+  const { userId } = authResult;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(ErrorCode.VALIDATION_ERROR, "Invalid JSON body.", 400);
+  }
+
+  const { type, plan, interval } = body as {
+    type: "subscription" | "topup";
+    plan?: "pro" | "studio";
+    interval?: "monthly" | "yearly";
+  };
+
+  // Get user details for Stripe
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+  });
+
+  if (!user) {
+    return apiError(ErrorCode.UNAUTHORIZED, "User not found.", 401);
+  }
+
+  const customerId = await getOrCreateCustomer(
+    userId,
+    user.email,
+    user.name || undefined
+  );
+
+  const returnUrl = process.env.NEXTAUTH_URL || request.nextUrl.origin;
+
+  try {
+    let url: string;
+
+    if (type === "topup") {
+      url = await createTopupCheckoutSession(customerId, userId, returnUrl);
+    } else {
+      if (!plan || !interval) {
+        return apiError(
+          ErrorCode.VALIDATION_ERROR,
+          "plan and interval are required for subscription checkout.",
+          400
+        );
+      }
+      url = await createCheckoutSession(
+        customerId,
+        plan,
+        interval,
+        userId,
+        returnUrl
+      );
+    }
+
+    return NextResponse.json({ url });
+  } catch (error) {
+    console.error("Stripe checkout error:", error);
+    return apiError(ErrorCode.INTERNAL_ERROR, "Failed to create checkout session.", 500);
+  }
+}

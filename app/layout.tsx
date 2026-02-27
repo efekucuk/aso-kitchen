@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { SessionProvider } from "next-auth/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "IconForge — AI App Icon Generator",
+  title: "ASO Kitchen — AI App Icon Generator",
   description:
-    "Generate stunning app icons in seconds. Remix existing icons, create seasonal variants, or design from scratch with AI.",
+    "Generate stunning app icons with AI. Remix, create seasonal variants, or design from scratch.",
 };
 
 export default function RootLayout({
@@ -20,7 +22,10 @@ export default function RootLayout({
       <body
         className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}
       >
-        <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+        <SessionProvider>
+          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+          <Toaster position="bottom-right" richColors />
+        </SessionProvider>
       </body>
     </html>
   );

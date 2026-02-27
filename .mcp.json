@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "upstash": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/mcp-server@latest",
+        "--email",
+        "efekucuk@gmail.com",
+        "--api-key",
+        "90bb0a8a-73e5-415b-9e3e-cd066b1b02b2"
+      ]
+    }
+  }
+}

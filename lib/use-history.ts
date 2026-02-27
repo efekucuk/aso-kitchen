@@ -1,15 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import type { HistoryItem } from "@/lib/types";
 import { loadHistory, saveHistory } from "@/lib/storage";
 
 export function useHistory() {
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-
-  useEffect(() => {
-    setHistory(loadHistory());
-  }, []);
+  const [history, setHistory] = useState<HistoryItem[]>(() => loadHistory());
 
   const persist = useCallback((items: HistoryItem[]) => {
     setHistory(items);

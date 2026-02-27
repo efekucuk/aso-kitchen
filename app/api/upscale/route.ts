@@ -1,15 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createPrediction } from "@/lib/replicate";
 import { validateUpscaleRequest } from "@/lib/validation";
-import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkCredits, deductCredits } from "@/lib/credits";
+import { checkRateLimit } from "@/lib/rate-limit-redis";
 import { apiError, ErrorCode } from "@/lib/errors";
 
 export async function POST(request: NextRequest) {
+  // --- Auth ---
+  const authResult = await requireAuth();
+  if (isAuthError(authResult)) return authResult;
+  const { userId, plan } = authResult;
+
   // --- Rate limit ---
-  const ip = getClientIp(request);
-  const rl = rateLimit(ip, 10);
+  const rl = await checkRateLimit(userId, plan);
   if (!rl.allowed) {
     return apiError(ErrorCode.RATE_LIMITED, "Too many requests. Please wait.", 429);
+  }
+
+  // --- Credit check (1 credit for upscale) ---
+  const creditCheck = await checkCredits(userId, 1);
+  if (!creditCheck.allowed) {
+    return apiError(
+      ErrorCode.INSUFFICIENT_CREDITS,
+      `Not enough credits. You need 1 but have ${creditCheck.remaining}.`,
+      402
+    );
   }
 
   // --- Parse & validate ---
@@ -34,6 +50,11 @@ export async function POST(request: NextRequest) {
       [imageUrl],
       resolution
     );
+
+    // Deduct 1 credit on success
+    if (result.status === "succeeded") {
+      await deductCredits(userId, 1, undefined, "Upscale generation");
+    }
 
     return NextResponse.json({ result });
   } catch (error) {

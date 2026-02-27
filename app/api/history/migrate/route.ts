@@ -1,0 +1,89 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { db } from "@/lib/db";
+import { generations, generationResults } from "@/lib/db/schema";
+import { apiError, ErrorCode } from "@/lib/errors";
+
+interface LocalHistoryResult {
+  imageUrl: string;
+  thumbnailDataUrl?: string;
+  resolution: string;
+}
+
+interface LocalHistoryItem {
+  id: string;
+  createdAt: number;
+  mode: string;
+  tool?: string;
+  input: Record<string, unknown>;
+  results: LocalHistoryResult[];
+  label: string;
+  favorite: boolean;
+}
+
+/**
+ * One-time migration: POST an array of localStorage history items to import into the DB.
+ */
+export async function POST(request: NextRequest) {
+  const authResult = await requireAuth();
+  if (isAuthError(authResult)) return authResult;
+  const { userId } = authResult;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(ErrorCode.VALIDATION_ERROR, "Invalid JSON body.", 400);
+  }
+
+  const { items } = body as { items?: LocalHistoryItem[] };
+  if (!Array.isArray(items) || items.length === 0) {
+    return NextResponse.json({ migrated: 0 });
+  }
+
+  let migrated = 0;
+
+  for (const item of items) {
+    try {
+      // Insert generation record
+      const [gen] = await db
+        .insert(generations)
+        .values({
+          id: item.id,
+          userId,
+          mode: item.mode,
+          tool: item.tool || "icons",
+          status: "succeeded",
+          creditsCost: 0, // Migrated items don't cost credits retroactively
+          input: item.input,
+          label: item.label,
+          favorite: item.favorite,
+          createdAt: new Date(item.createdAt),
+        })
+        .onConflictDoNothing()
+        .returning();
+
+      if (!gen) continue; // Already migrated
+
+      // Insert results
+      const resultValues = item.results.map((r, i) => ({
+        generationId: gen.id,
+        status: "succeeded" as const,
+        imageUrl: r.imageUrl,
+        replicateUrl: r.imageUrl,
+        resolution: r.resolution || "1K",
+      }));
+
+      if (resultValues.length > 0) {
+        await db.insert(generationResults).values(resultValues);
+      }
+
+      migrated++;
+    } catch (err) {
+      console.error(`Failed to migrate item ${item.id}:`, err);
+      // Continue with other items
+    }
+  }
+
+  return NextResponse.json({ migrated, total: items.length });
+}

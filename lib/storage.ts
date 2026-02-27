@@ -1,13 +1,28 @@
 import type { HistoryItem } from "@/lib/types";
 
-const HISTORY_KEY = "iconforge:history";
+const HISTORY_KEY = "asokitchen:history";
+const OLD_HISTORY_KEY = "iconforge:history";
 const MAX_ITEMS = 200;
 
 export function loadHistory(): HistoryItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (raw) return JSON.parse(raw);
+
+    // Migrate from old key
+    const oldRaw = localStorage.getItem(OLD_HISTORY_KEY);
+    if (oldRaw) {
+      const items = JSON.parse(oldRaw).map((item: HistoryItem) => ({
+        ...item,
+        tool: item.tool || "icons",
+      }));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      localStorage.removeItem(OLD_HISTORY_KEY);
+      return items;
+    }
+
+    return [];
   } catch {
     return [];
   }
@@ -38,15 +53,8 @@ export function saveHistory(items: HistoryItem[]): void {
 }
 
 export function generateItemLabel(item: HistoryItem): string {
-  const prefix =
-    item.mode === "remix"
-      ? "Remix"
-      : item.mode === "liveops"
-      ? "LiveOps"
-      : "Create";
-
-  if (item.mode === "remix" && item.input.prompt) {
-    return `${prefix}: ${item.input.prompt.slice(0, 40)}`;
+  if (item.input.prompt) {
+    return item.input.prompt.slice(0, 50);
   }
   if (item.mode === "liveops" && item.input.theme) {
     const themeLabels: Record<string, string> = {
@@ -56,13 +64,12 @@ export function generateItemLabel(item: HistoryItem): string {
       summer: "Summer",
       newyear: "New Year",
     };
-    const theme = themeLabels[item.input.theme || ""] || item.input.theme || "Themed";
-    return `${prefix}: ${theme} Pack`;
+    return `${themeLabels[item.input.theme] || item.input.theme} Pack`;
   }
-  if (item.mode === "create" && item.input.appName) {
-    return `${prefix}: ${item.input.appName}`;
+  if (item.input.appName) {
+    return item.input.appName;
   }
-  return `${prefix} Generation`;
+  return "Generation";
 }
 
 export function groupHistoryByDate(
