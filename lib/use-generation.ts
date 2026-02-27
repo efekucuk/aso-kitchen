@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { getFriendlyError } from "@/lib/errors";
 import type {
   GenerationResult,
@@ -13,37 +13,76 @@ export function useGeneration() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removingBgIndex, setRemovingBgIndex] = useState<number | null>(null);
+  const [currentGenerationId, setCurrentGenerationId] = useState<string | null>(null);
 
-  const pollIncomplete = useCallback((initial: GenerationResult[]) => {
-    const updated = [...initial];
-    const polling = initial
-      .map((r, i) => ({ ...r, index: i }))
-      .filter((r) => r.predictionId && r.status !== "succeeded");
+  const abortRef = useRef<AbortController | null>(null);
 
-    for (const item of polling) {
-      (async () => {
-        for (let attempt = 0; attempt < 60; attempt++) {
-          await new Promise((r) => setTimeout(r, 2000));
-          try {
-            const res = await fetch(`/api/poll/${item.predictionId}`);
-            const data = await res.json();
-            if (data.status === "succeeded" || data.status === "failed") {
-              updated[item.index] = data;
-              setResults([...updated]);
-              return;
-            }
-          } catch {
-            break;
-          }
-        }
-      })();
+  const cancel = useCallback(async () => {
+    // Abort all in-flight fetches
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setGenerating(false);
+
+    // Cancel on server side (refund credits for incomplete results)
+    if (currentGenerationId) {
+      try {
+        await fetch("/api/generate/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ generationId: currentGenerationId }),
+        });
+      } catch {
+        // Best effort
+      }
     }
-  }, []);
+    setCurrentGenerationId(null);
+  }, [currentGenerationId]);
+
+  const pollIncomplete = useCallback(
+    (initial: GenerationResult[], signal: AbortSignal) => {
+      const updated = [...initial];
+      const polling = initial
+        .map((r, i) => ({ ...r, index: i }))
+        .filter((r) => r.predictionId && r.status !== "succeeded");
+
+      for (const item of polling) {
+        (async () => {
+          for (let attempt = 0; attempt < 60; attempt++) {
+            if (signal.aborted) return;
+            await new Promise((r) => setTimeout(r, 2000));
+            if (signal.aborted) return;
+
+            try {
+              const res = await fetch(`/api/poll/${item.predictionId}`, {
+                signal,
+              });
+              const data = await res.json();
+              if (data.status === "succeeded" || data.status === "failed") {
+                updated[item.index] = data;
+                setResults([...updated]);
+                return;
+              }
+            } catch (err) {
+              if (err instanceof DOMException && err.name === "AbortError") return;
+              break;
+            }
+          }
+        })();
+      }
+    },
+    []
+  );
 
   const generate = useCallback(
     async (params: GenerateParams) => {
+      // Cancel any existing generation first
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setGenerating(true);
       setError(null);
+      setCurrentGenerationId(null);
       setResults(
         Array.from({ length: params.batchSize }, () => ({
           status: "processing" as const,
@@ -55,6 +94,7 @@ export function useGeneration() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(params),
+          signal: controller.signal,
         });
 
         const data = await res.json();
@@ -62,10 +102,18 @@ export function useGeneration() {
           throw new Error(getFriendlyError(data));
         }
 
+        if (data.generationId) {
+          setCurrentGenerationId(data.generationId);
+        }
+
         setResults(data.results);
-        pollIncomplete(data.results);
+        pollIncomplete(data.results, controller.signal);
         return data.results as GenerationResult[];
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          // User canceled — not an error
+          return null;
+        }
         const message =
           err instanceof Error ? err.message : "Something went wrong";
         setError(message);
@@ -80,6 +128,8 @@ export function useGeneration() {
 
   const retrySingle = useCallback(
     async (index: number, params: GenerateParams) => {
+      const controller = new AbortController();
+
       setResults((prev) =>
         prev.map((r, i) =>
           i === index ? { status: "processing" as const } : r
@@ -91,6 +141,7 @@ export function useGeneration() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...params, batchSize: 1 }),
+          signal: controller.signal,
         });
 
         const data = await res.json();
@@ -105,10 +156,14 @@ export function useGeneration() {
         if (result.predictionId && result.status !== "succeeded") {
           (async () => {
             for (let attempt = 0; attempt < 60; attempt++) {
+              if (controller.signal.aborted) return;
               await new Promise((r) => setTimeout(r, 2000));
+              if (controller.signal.aborted) return;
+
               try {
                 const pollRes = await fetch(
-                  `/api/poll/${result.predictionId}`
+                  `/api/poll/${result.predictionId}`,
+                  { signal: controller.signal }
                 );
                 const pollData = await pollRes.json();
                 if (
@@ -120,7 +175,8 @@ export function useGeneration() {
                   );
                   return;
                 }
-              } catch {
+              } catch (err) {
+                if (err instanceof DOMException && err.name === "AbortError") return;
                 break;
               }
             }
@@ -128,7 +184,8 @@ export function useGeneration() {
         }
 
         return result;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return null;
         setResults((prev) =>
           prev.map((r, i) =>
             i === index ? { status: "failed" as const } : r
@@ -142,6 +199,8 @@ export function useGeneration() {
 
   const refineSingle = useCallback(
     async (index: number, params: GenerateParams) => {
+      const controller = new AbortController();
+
       setResults((prev) =>
         prev.map((r, i) =>
           i === index ? { status: "processing" as const } : r
@@ -153,6 +212,7 @@ export function useGeneration() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...params, batchSize: 1 }),
+          signal: controller.signal,
         });
 
         const data = await res.json();
@@ -167,10 +227,14 @@ export function useGeneration() {
         if (result.predictionId && result.status !== "succeeded") {
           (async () => {
             for (let attempt = 0; attempt < 60; attempt++) {
+              if (controller.signal.aborted) return;
               await new Promise((r) => setTimeout(r, 2000));
+              if (controller.signal.aborted) return;
+
               try {
                 const pollRes = await fetch(
-                  `/api/poll/${result.predictionId}`
+                  `/api/poll/${result.predictionId}`,
+                  { signal: controller.signal }
                 );
                 const pollData = await pollRes.json();
                 if (
@@ -182,7 +246,8 @@ export function useGeneration() {
                   );
                   return;
                 }
-              } catch {
+              } catch (err) {
+                if (err instanceof DOMException && err.name === "AbortError") return;
                 break;
               }
             }
@@ -190,7 +255,8 @@ export function useGeneration() {
         }
 
         return result;
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return null;
         setResults((prev) =>
           prev.map((r, i) =>
             i === index ? { status: "failed" as const } : r
@@ -293,6 +359,7 @@ export function useGeneration() {
     error,
     removingBgIndex,
     generate,
+    cancel,
     retrySingle,
     refineSingle,
     removeBg,

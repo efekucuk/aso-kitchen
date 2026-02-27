@@ -10,6 +10,8 @@ export type CreateSource = "url" | "manual";
 
 export type Resolution = "1K" | "2K" | "4K";
 
+export type ASOTool = "icons" | "screenshots" | "description";
+
 export interface AppData {
   name: string;
   icon: string;
@@ -35,6 +37,7 @@ export interface HistoryItem {
   id: string;
   createdAt: number;
   mode: Mode;
+  tool?: ASOTool;
   input: {
     batchSize: BatchSize;
     resolution: Resolution;

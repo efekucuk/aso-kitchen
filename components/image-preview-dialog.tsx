@@ -37,7 +37,7 @@ export function ImagePreviewDialog({
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `iconforge-${Date.now()}.png`;
+      a.download = `aso-kitchen-${Date.now()}.png`;
       a.click();
       URL.revokeObjectURL(blobUrl);
     } catch {

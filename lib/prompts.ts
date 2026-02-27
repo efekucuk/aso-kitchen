@@ -22,12 +22,12 @@ The icon must fill the entire square canvas — the icon IS the complete image. 
 
 // Compact preamble for Remix/LiveOps modes (source image present — keep prompt short
 // so the model can focus on the image input instead of failing on token overload)
-const ICON_EDIT_PREAMBLE = `Edit the attached app icon. Output a single square app icon that fills the entire canvas — the icon IS the whole image. Include a designed background as part of the icon, just like real App Store icons. No text, no borders, no device mockups. Keep the same art style and quality as the original.`;
+const ICON_EDIT_PREAMBLE = `Edit the attached app icon. Output a single square app icon that fills the entire canvas — the icon IS the whole image. Include a designed background as part of the icon, just like real App Store icons. No borders, no device mockups. Keep the same art style and quality as the original. CRITICAL: only modify what the user explicitly asks to change. Every other element — text, colors, shapes, background, composition, characters — must remain exactly as it appears in the original.`;
 
 export function buildRemixPrompt(userInstructions: string): string {
   return `${ICON_EDIT_PREAMBLE}
 
-Preserve the main subject, silhouette, brand colors, and art style. Apply these changes: ${userInstructions}`;
+Only modify what the user explicitly asks to change — everything else must remain identical. Apply these changes: ${userInstructions}`;
 }
 
 export function buildLiveOpsPrompt(theme: string): string {

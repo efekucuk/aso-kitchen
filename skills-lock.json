@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "skills": {
+    "agents-sdk": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "17eeefaf930062f966db299b9dfb9f1f16755afb8c546f3107a9f9d661d5744a"
+    },
+    "building-ai-agent-on-cloudflare": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "d04904a87147c417fc3a09d581b540e638c4d29fa3e64a0a6875727662adde30"
+    },
+    "building-mcp-server-on-cloudflare": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "1d5be741780e8a5b4c9332a783e83e3b985b423cc7a78d194efdcaf4d50496cb"
+    },
+    "cloudflare": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "cf685a20f4849ed9429609789b77ff0f2f5bafe9bab39b2985fa3b1595dba2bb"
+    },
+    "durable-objects": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "25b82642e82ad42c94050df001428b6fb8929437d1f794a9deb8bbf8392e3b61"
+    },
+    "sandbox-sdk": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "30b7d6bc0979c79b98e718813b523b36ea0fed48b61856521ddf8da9097605e5"
+    },
+    "web-perf": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "a2be39c22bb0cbae44db947da587bc1b999a35973ad5c75b56e27fa4ffb6b664"
+    },
+    "workers-best-practices": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "c919a93c9db826a0ee2818f6f7977c40c1a43bb87abc848b22181fdbabe2ef80"
+    },
+    "wrangler": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "computedHash": "be23bb546012cb8206378b990e5b920503c9d368eeb8949c8a3522c35bafb8bb"
+    }
+  }
+}

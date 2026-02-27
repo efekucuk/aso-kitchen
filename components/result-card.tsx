@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Download, Expand, Loader2, RotateCcw, Eraser, Package, Pencil, Sparkles } from "lucide-react";
+import { Download, Expand, Loader2, RotateCcw, Eraser, Package, Pencil } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { UpscaleDropdown } from "@/components/upscale-dropdown";
@@ -73,7 +73,7 @@ export function ResultCard({
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `iconforge-${Date.now()}-${index + 1}.png`;
+      a.download = `aso-kitchen-${Date.now()}-${index + 1}.png`;
       a.click();
       URL.revokeObjectURL(blobUrl);
     } catch {

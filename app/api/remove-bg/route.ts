@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { removeBackground } from "@/lib/replicate";
-import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkRateLimit } from "@/lib/rate-limit-redis";
 import { apiError, ErrorCode } from "@/lib/errors";
 
 export async function POST(request: NextRequest) {
+  // --- Auth (no credit cost for post-processing) ---
+  const authResult = await requireAuth();
+  if (isAuthError(authResult)) return authResult;
+  const { userId, plan } = authResult;
+
   // --- Rate limit ---
-  const ip = getClientIp(request);
-  const rl = rateLimit(ip, 10);
+  const rl = await checkRateLimit(userId, plan);
   if (!rl.allowed) {
     return apiError(ErrorCode.RATE_LIMITED, "Too many requests. Please wait.", 429);
   }

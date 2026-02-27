@@ -8,6 +8,9 @@ export enum ErrorCode {
   BG_REMOVAL_FAILED = "BG_REMOVAL_FAILED",
   APP_NOT_FOUND = "APP_NOT_FOUND",
   INTERNAL_ERROR = "INTERNAL_ERROR",
+  UNAUTHORIZED = "UNAUTHORIZED",
+  INSUFFICIENT_CREDITS = "INSUFFICIENT_CREDITS",
+  FORBIDDEN = "FORBIDDEN",
 }
 
 export function apiError(
@@ -34,6 +37,12 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
     "App not found — check the App Store URL and try again.",
   [ErrorCode.INTERNAL_ERROR]:
     "Something went wrong — please try again.",
+  [ErrorCode.UNAUTHORIZED]:
+    "You must be signed in to perform this action.",
+  [ErrorCode.INSUFFICIENT_CREDITS]:
+    "Not enough credits — upgrade your plan or purchase a top-up.",
+  [ErrorCode.FORBIDDEN]:
+    "You don't have permission to perform this action.",
 };
 
 /** Parse an API error response and return a user-friendly message. */

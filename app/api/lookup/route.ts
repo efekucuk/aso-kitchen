@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidAppStoreUrl } from "@/lib/validation";
+import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkLookupRateLimit } from "@/lib/rate-limit-redis";
 import { apiError, ErrorCode } from "@/lib/errors";
 
 export async function GET(request: NextRequest) {
+  // --- Auth ---
+  const authResult = await requireAuth();
+  if (isAuthError(authResult)) return authResult;
+
+  // --- Rate limit (20/min) ---
+  const rl = await checkLookupRateLimit(authResult.userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many lookup requests.", 429);
+  }
+
   const { searchParams } = new URL(request.url);
   const url = searchParams.get("url");
 
