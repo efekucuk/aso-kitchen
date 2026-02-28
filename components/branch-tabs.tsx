@@ -32,7 +32,7 @@ export function BranchTabs({
       transition={{ duration: 0.2, ease: "easeOut" }}
       className="w-full"
     >
-      <div className="mx-auto w-fit flex gap-1 overflow-x-auto scrollbar-none max-w-full px-2 py-1">
+      <div className="mx-auto w-fit flex flex-wrap justify-center gap-2 max-w-full px-2 py-1">
         {branches.map((child, i) => {
           const isSelected = child.id === selectedChildId;
           const generating = isGeneratingInSubtree(tree, child.id);
