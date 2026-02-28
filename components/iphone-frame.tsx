@@ -38,14 +38,7 @@ export function IPhoneFrame({ children }: IPhoneFrameProps) {
             <div className="absolute top-[12px] left-0 right-0 z-10 grid grid-cols-[1fr_120px_1fr] items-center px-6">
               <span className="text-[11px] text-white/80 font-semibold tracking-tight">9:41</span>
               <div />
-              <div className="flex items-center justify-end gap-[5px]">
-                {/* Signal bars */}
-                <svg width="15" height="10" viewBox="0 0 16 10" className="text-white/70">
-                  <rect x="0" y="7" width="3" height="3" rx="0.5" fill="currentColor" />
-                  <rect x="4.5" y="4.5" width="3" height="5.5" rx="0.5" fill="currentColor" />
-                  <rect x="9" y="2" width="3" height="8" rx="0.5" fill="currentColor" />
-                  <rect x="13" y="0" width="3" height="10" rx="0.5" fill="currentColor" />
-                </svg>
+              <div className="flex items-center justify-end gap-[6px]">
                 {/* WiFi */}
                 <svg width="13" height="10" viewBox="0 0 14 10" className="text-white/70" fill="none">
                   <circle cx="7" cy="8.5" r="1" fill="currentColor" />
