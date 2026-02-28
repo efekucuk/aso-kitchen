@@ -39,11 +39,11 @@ export async function POST(request: NextRequest) {
     return apiError(ErrorCode.VALIDATION_ERROR, "Generation not found.", 404);
   }
 
-  // Mark as canceled
+  // Mark as canceled (include userId to prevent TOCTOU race)
   await db
     .update(generations)
     .set({ status: "canceled" })
-    .where(eq(generations.id, generationId));
+    .where(and(eq(generations.id, generationId), eq(generations.userId, userId)));
 
   // Count non-succeeded results to refund
   const results = await db.query.generationResults.findMany({

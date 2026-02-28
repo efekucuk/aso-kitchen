@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateApiKey } from "@/lib/api-keys";
-import { checkCredits, deductCredits } from "@/lib/credits";
+import { deductCredits, refundCredits } from "@/lib/credits";
 import { checkRateLimit } from "@/lib/rate-limit-redis";
 import { createPrediction } from "@/lib/replicate";
 import {
@@ -9,6 +9,7 @@ import {
   buildCreatePrompt,
 } from "@/lib/prompts";
 import { validateGenerateRequest } from "@/lib/validation";
+import { sanitizePrompt } from "@/lib/security";
 import { apiError, ErrorCode } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
@@ -76,12 +77,12 @@ export async function POST(request: NextRequest) {
 
   const size = batchSize as number;
 
-  // --- Credit check ---
-  const creditCheck = await checkCredits(userId, size);
-  if (!creditCheck.allowed) {
+  // --- Atomic credit deduction (deduct BEFORE calling Replicate) ---
+  const deducted = await deductCredits(userId, size, undefined, `API generation (${size} icon(s))`);
+  if (!deducted) {
     return apiError(
       ErrorCode.INSUFFICIENT_CREDITS,
-      `Insufficient credits. Need ${size}, have ${creditCheck.remaining}.`,
+      `Insufficient credits. Need ${size} credits.`,
       402
     );
   }
@@ -94,17 +95,17 @@ export async function POST(request: NextRequest) {
 
     switch (mode) {
       case "remix":
-        basePrompt = buildRemixPrompt(prompt as string);
+        basePrompt = buildRemixPrompt(sanitizePrompt(prompt as string));
         break;
       case "liveops":
-        basePrompt = buildLiveOpsPrompt(theme as string);
+        basePrompt = buildLiveOpsPrompt(sanitizePrompt(theme as string));
         break;
       case "create":
         basePrompt = buildCreatePrompt(
-          appName as string,
-          appDescription as string,
-          (genre as string) || "General",
-          stylePreferences as string | undefined
+          sanitizePrompt(appName as string),
+          sanitizePrompt(appDescription as string),
+          sanitizePrompt((genre as string) || "General"),
+          stylePreferences ? sanitizePrompt(stylePreferences as string) : undefined
         );
         break;
       default:
@@ -147,11 +148,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Deduct credits
-    const succeededCount = results.filter((r) => r.status === "succeeded").length;
-    if (succeededCount > 0) {
-      await deductCredits(userId, succeededCount, generation.id, "API generation");
+    // Credits were pre-deducted. Refund any failed predictions.
+    const failedCount = results.filter((r) => r.status === "failed").length;
+
+    if (failedCount > 0) {
+      await refundCredits(userId, failedCount, generation.id, `API refund — ${failedCount} failed`);
     }
+
+    const actualCost = size - failedCount;
 
     // Save results
     const resultInserts = results.map((r) => ({
@@ -173,11 +177,12 @@ export async function POST(request: NextRequest) {
         status: r.status,
         imageUrl: r.imageUrl || null,
       })),
-      creditsDeducted: succeededCount,
+      creditsDeducted: actualCost,
     });
   } catch (error) {
+    // Refund all pre-deducted credits on total failure
+    await refundCredits(userId, size, undefined, "API generation failed — full refund");
     console.error("API v1 generate error:", error);
-    const message = error instanceof Error ? error.message : "Generation failed";
-    return apiError(ErrorCode.MODEL_ERROR, message, 500);
+    return apiError(ErrorCode.MODEL_ERROR, "Generation failed. Please try again.", 500);
   }
 }

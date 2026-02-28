@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createPrediction } from "@/lib/replicate";
 import { validateUpscaleRequest } from "@/lib/validation";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
-import { checkCredits, deductCredits } from "@/lib/credits";
+import { deductCredits, refundCredits } from "@/lib/credits";
 import { checkRateLimit } from "@/lib/rate-limit-redis";
 import { isGenerationBlocked } from "@/lib/killswitch";
 import { apiError, ErrorCode } from "@/lib/errors";
@@ -48,13 +48,13 @@ export async function POST(request: NextRequest) {
 
   const { imageUrl, prompt, resolution } = body as Record<string, string>;
 
-  // --- Credit check (cost scales with resolution) ---
+  // --- Atomic credit deduction (deduct BEFORE calling Replicate) ---
   const creditCost = UPSCALE_CREDITS[resolution] ?? 1;
-  const creditCheck = await checkCredits(userId, creditCost);
-  if (!creditCheck.allowed) {
+  const deducted = await deductCredits(userId, creditCost, undefined, `Upscale to ${resolution}`);
+  if (!deducted) {
     return apiError(
       ErrorCode.INSUFFICIENT_CREDITS,
-      `Not enough credits. You need ${creditCost} but have ${creditCheck.remaining}.`,
+      `Not enough credits. You need ${creditCost} credits.`,
       402
     );
   }
@@ -99,8 +99,9 @@ export async function POST(request: NextRequest) {
       resolution
     );
 
-    // If the prediction failed (e.g. Replicate timeout), return an error
+    // If the prediction failed, refund the pre-deducted credits
     if (result.status === "failed") {
+      await refundCredits(userId, creditCost, undefined, `Upscale refund — model failed`);
       return apiError(
         ErrorCode.MODEL_ERROR,
         `Upscale to ${resolution} failed — the model timed out. Try a lower resolution.`,
@@ -108,19 +109,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Deduct credits on success
-    if (result.status === "succeeded") {
-      await deductCredits(userId, creditCost, undefined, `Upscale to ${resolution}`);
-    }
-
     return NextResponse.json({ result });
   } catch (error) {
+    // Refund on unexpected error
+    await refundCredits(userId, creditCost, undefined, `Upscale refund — error`);
     console.error("Upscale error:", error);
     const message =
       error instanceof Error ? error.message : "Upscale failed";
     if (message.includes("timed out") || message.includes("timeout")) {
-      return apiError(ErrorCode.MODEL_TIMEOUT, message, 504);
+      return apiError(ErrorCode.MODEL_TIMEOUT, "Upscale timed out. Please try again.", 504);
     }
-    return apiError(ErrorCode.MODEL_ERROR, message, 500);
+    return apiError(ErrorCode.MODEL_ERROR, "Upscale failed. Please try again.", 500);
   }
 }

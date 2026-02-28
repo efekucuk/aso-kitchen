@@ -68,7 +68,7 @@ export async function validateApiKey(
     .where(eq(apiKeys.id, key.id))
     .catch(() => {});
 
-  // Get user plan
+  // Get user plan — reject if user was deleted
   const user = await db.query.users.findFirst({
     where: eq(
       (await import("@/lib/db/schema")).users.id,
@@ -76,9 +76,13 @@ export async function validateApiKey(
     ),
   });
 
+  if (!user) {
+    return null; // User was deleted, key is orphaned
+  }
+
   return {
     userId: key.userId,
-    plan: user?.plan || "free",
+    plan: user.plan || "free",
   };
 }
 

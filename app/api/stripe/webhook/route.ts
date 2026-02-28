@@ -4,6 +4,13 @@ import { db } from "@/lib/db";
 import { users, subscriptions, creditBalances, creditTransactions, processedWebhookEvents } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 
+// Map topup price IDs to credit amounts — single source of truth
+const TOPUP_CREDITS: Record<string, number> = {
+  [process.env.STRIPE_PRICE_TOPUP_25 || ""]: 25,
+  [process.env.STRIPE_PRICE_TOPUP_60 || ""]: 60,
+  [process.env.STRIPE_PRICE_TOPUP_150 || ""]: 150,
+};
+
 // Use loose types for Stripe objects since the SDK types may vary between versions
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -27,11 +34,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  // Idempotency: skip if this event was already processed
-  const existing = await db.query.processedWebhookEvents.findFirst({
-    where: eq(processedWebhookEvents.stripeEventId, event.id as string),
-  });
-  if (existing) {
+  // Idempotency: atomically claim the event. If insert fails (duplicate), skip processing.
+  try {
+    await db.insert(processedWebhookEvents).values({
+      stripeEventId: event.id as string,
+      eventType: event.type as string,
+    });
+  } catch {
+    // Unique constraint violation — event already processed
     return NextResponse.json({ received: true, duplicate: true });
   }
 
@@ -53,12 +63,6 @@ export async function POST(request: NextRequest) {
         await handleInvoicePaymentFailed(event.data.object);
         break;
     }
-
-    // Mark event as processed
-    await db.insert(processedWebhookEvents).values({
-      stripeEventId: event.id as string,
-      eventType: event.type as string,
-    }).onConflictDoNothing();
   } catch (error) {
     console.error(`Webhook handler error for ${event.type}:`, error);
     // Return 200 to acknowledge receipt even if handler fails
@@ -71,9 +75,26 @@ async function handleCheckoutCompleted(session: any) {
   const userId = session.metadata?.userId;
   if (!userId) return;
 
-  // Handle top-up
+  // Verify the user actually exists in our DB
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+  });
+  if (!user) {
+    console.error("Webhook: userId from metadata not found in DB:", userId);
+    return;
+  }
+
+  // Handle top-up — derive credits from price ID, NOT metadata
   if (session.metadata?.type === "topup") {
-    const credits = parseInt(session.metadata.credits || "25");
+    // Retrieve line items to get the actual price ID
+    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 1 });
+    const priceId = lineItems.data[0]?.price?.id;
+    const credits = priceId ? (TOPUP_CREDITS[priceId] ?? 25) : 25;
+
+    if (credits <= 0) {
+      console.error("Webhook: invalid credit amount for topup price", priceId);
+      return;
+    }
 
     await db
       .update(creditBalances)
@@ -91,7 +112,7 @@ async function handleCheckoutCompleted(session: any) {
     return;
   }
 
-  // Handle subscription
+  // Handle subscription — derive plan from price ID, NOT metadata
   if (session.subscription) {
     const stripeSubscription: any = await stripe.subscriptions.retrieve(
       typeof session.subscription === "string"
@@ -99,12 +120,27 @@ async function handleCheckoutCompleted(session: any) {
         : session.subscription.id
     );
 
-    const plan = session.metadata?.plan as "pro" | "studio" || "pro";
-    const interval = session.metadata?.interval as "monthly" | "yearly" || "monthly";
+    // Derive plan from the actual Stripe price, not from metadata
+    const priceId = stripeSubscription.items?.data?.[0]?.price?.id;
+    const plan = priceId ? priceIdToPlan(priceId) : null;
+    if (!plan) {
+      console.error("Webhook: could not determine plan from price ID:", priceId);
+      return;
+    }
+
+    // Derive interval from the Stripe price object
+    const priceInterval = stripeSubscription.items?.data?.[0]?.price?.recurring?.interval;
+    const interval: "monthly" | "yearly" = priceInterval === "year" ? "yearly" : "monthly";
+
     const customerId =
       typeof session.customer === "string"
         ? session.customer
         : session.customer?.id;
+
+    if (!customerId) {
+      console.error("Webhook: missing customer ID in session", session.id);
+      return;
+    }
 
     // Update user plan
     await db
@@ -127,7 +163,7 @@ async function handleCheckoutCompleted(session: any) {
         plan,
         billingInterval: interval,
         status: "active",
-        stripeCustomerId: customerId || null,
+        stripeCustomerId: customerId,
         stripeSubscriptionId: stripeSubscription.id,
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
@@ -138,7 +174,7 @@ async function handleCheckoutCompleted(session: any) {
           plan,
           billingInterval: interval,
           status: "active",
-          stripeCustomerId: customerId || null,
+          stripeCustomerId: customerId,
           stripeSubscriptionId: stripeSubscription.id,
           currentPeriodStart: periodStart,
           currentPeriodEnd: periodEnd,
@@ -161,8 +197,17 @@ async function handleCheckoutCompleted(session: any) {
 }
 
 async function handleSubscriptionUpdated(subscription: any) {
-  const userId = subscription.metadata?.userId;
-  if (!userId) return;
+  // Look up userId from our subscriptions table using the Stripe subscription ID
+  // rather than blindly trusting metadata
+  let userId = subscription.metadata?.userId;
+  if (!userId) {
+    // Fallback: look up by Stripe subscription ID
+    const sub = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.stripeSubscriptionId, subscription.id),
+    });
+    if (!sub) return;
+    userId = sub.userId;
+  }
 
   const priceId = subscription.items?.data?.[0]?.price?.id;
   const plan = priceId ? priceIdToPlan(priceId) : null;
@@ -207,8 +252,15 @@ async function handleSubscriptionUpdated(subscription: any) {
 }
 
 async function handleSubscriptionDeleted(subscription: any) {
-  const userId = subscription.metadata?.userId;
-  if (!userId) return;
+  // Look up userId from our subscriptions table using the Stripe subscription ID
+  let userId = subscription.metadata?.userId;
+  if (!userId) {
+    const sub = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.stripeSubscriptionId, subscription.id),
+    });
+    if (!sub) return;
+    userId = sub.userId;
+  }
 
   // Downgrade to free
   await db

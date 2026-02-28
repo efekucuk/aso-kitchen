@@ -33,8 +33,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Failed to fetch image" }, { status: 502 });
     }
 
+    // Reject oversized responses (50MB limit)
+    const contentLength = response.headers.get("content-length");
+    if (contentLength && parseInt(contentLength, 10) > 50 * 1024 * 1024) {
+      return NextResponse.json({ error: "Image too large" }, { status: 413 });
+    }
+
     const contentType = response.headers.get("content-type") || "image/png";
     const buffer = await response.arrayBuffer();
+
+    // Double-check actual size after download
+    if (buffer.byteLength > 50 * 1024 * 1024) {
+      return NextResponse.json({ error: "Image too large" }, { status: 413 });
+    }
 
     return new NextResponse(buffer, {
       headers: {

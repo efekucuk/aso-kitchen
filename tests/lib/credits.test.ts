@@ -177,13 +177,29 @@ describe("credits", () => {
   });
 
   describe("refundCredits", () => {
-    it("calls update and inserts refund transaction", async () => {
-      mockWhere.mockResolvedValue(undefined as never);
+    it("calls update with returning and inserts refund transaction on success", async () => {
+      mockReturning.mockResolvedValue([
+        { monthlyCredits: 10, monthlyUsed: 5, bonusCredits: 0, cycleResetAt: new Date() },
+      ]);
 
-      await refundCredits("user-1", 3, "gen-abc", "Canceled generation");
+      const result = await refundCredits("user-1", 3, "gen-abc", "Canceled generation");
 
+      expect(result).toBe(true);
       expect(mockUpdate).toHaveBeenCalled();
       expect(mockInsert).toHaveBeenCalled();
+    });
+
+    it("returns false when no rows matched (nothing to refund)", async () => {
+      mockReturning.mockResolvedValue([]);
+
+      const result = await refundCredits("user-1", 3, "gen-abc", "Canceled generation");
+
+      expect(result).toBe(false);
+    });
+
+    it("returns false for zero or negative amount", async () => {
+      const result = await refundCredits("user-1", 0);
+      expect(result).toBe(false);
     });
   });
 

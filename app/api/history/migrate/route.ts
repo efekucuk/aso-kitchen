@@ -47,9 +47,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ migrated: 0 });
   }
 
+  // Limit migration batch size to prevent abuse
+  const MAX_MIGRATION_ITEMS = 100;
+  if (items.length > MAX_MIGRATION_ITEMS) {
+    return apiError(
+      ErrorCode.VALIDATION_ERROR,
+      `Can only migrate up to ${MAX_MIGRATION_ITEMS} items per request.`,
+      400
+    );
+  }
+
   let migrated = 0;
 
   for (const item of items) {
+    // Basic validation: skip items with missing required fields
+    if (!item.id || typeof item.id !== "string" || !item.mode || !item.createdAt) {
+      continue;
+    }
+
     try {
       // Insert generation record
       const [gen] = await db
@@ -72,7 +87,7 @@ export async function POST(request: NextRequest) {
       if (!gen) continue; // Already migrated
 
       // Insert results
-      const resultValues = item.results.map((r, i) => ({
+      const resultValues = item.results.map((r) => ({
         generationId: gen.id,
         status: "succeeded" as const,
         imageUrl: r.imageUrl,

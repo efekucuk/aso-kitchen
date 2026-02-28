@@ -114,20 +114,32 @@ export async function deductCredits(
 
 /**
  * Refund credits for failed or canceled generations.
+ * Uses atomic UPDATE with WHERE guard to prevent over-refunding.
  */
 export async function refundCredits(
   userId: string,
   amount: number,
   generationId?: string,
   description?: string
-): Promise<void> {
-  // Refund to monthly first (reduce monthlyUsed), then bonus
-  await db
+): Promise<boolean> {
+  if (amount <= 0) return false;
+
+  // Atomic refund: reduce monthlyUsed (clamped to 0), only if user exists
+  const result = await db
     .update(creditBalances)
     .set({
       monthlyUsed: sql`GREATEST(${creditBalances.monthlyUsed} - ${amount}, 0)`,
     })
-    .where(eq(creditBalances.userId, userId));
+    .where(
+      sql`${creditBalances.userId} = ${userId}
+        AND ${creditBalances.monthlyUsed} > 0`
+    )
+    .returning();
+
+  if (result.length === 0) {
+    // User not found or nothing to refund — skip transaction record
+    return false;
+  }
 
   // Record the refund transaction
   await db.insert(creditTransactions).values({
@@ -137,6 +149,8 @@ export async function refundCredits(
     generationId,
     description: description || `Refunded ${amount} credit(s)`,
   });
+
+  return true;
 }
 
 /**

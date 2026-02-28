@@ -15,6 +15,7 @@ const SECURITY_HEADERS = {
   "X-XSS-Protection": "0",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
 
 function isPublic(pathname: string): boolean {
@@ -30,13 +31,24 @@ function addSecurityHeaders(response: NextResponse): NextResponse {
 
 function validateOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return true; // Same-origin or non-browser
+  const referer = request.headers.get("referer");
 
   const allowedOrigins = [
     process.env.NEXTAUTH_URL,
     "https://aso.kitchen",
     "https://www.aso.kitchen",
   ].filter(Boolean);
+
+  if (!origin) {
+    // No origin header — check referer as fallback
+    if (!referer) return false; // Reject requests with neither origin nor referer
+    try {
+      const refererOrigin = new URL(referer).origin;
+      return allowedOrigins.some((allowed) => refererOrigin === allowed);
+    } catch {
+      return false;
+    }
+  }
 
   return allowedOrigins.some((allowed) => origin === allowed);
 }
@@ -88,18 +100,8 @@ export default auth((req) => {
   }
 
   // API v1 routes: authenticate via API key (handled in the route itself)
+  // Skip CSRF for v1 — these are external API calls with Bearer token auth, not cookie-based
   if (pathname.startsWith("/api/v1/")) {
-    // CSRF check for state-changing methods
-    if (["POST", "PUT", "DELETE", "PATCH"].includes(req.method)) {
-      if (!validateOrigin(req)) {
-        return addSecurityHeaders(
-          NextResponse.json(
-            { error: "Invalid origin", code: "FORBIDDEN" },
-            { status: 403 }
-          )
-        );
-      }
-    }
     return addSecurityHeaders(NextResponse.next());
   }
 

@@ -9,8 +9,9 @@ import {
   buildReferenceInstruction,
 } from "@/lib/prompts";
 import { validateGenerateRequest } from "@/lib/validation";
+import { sanitizePrompt } from "@/lib/security";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
-import { checkCredits, deductCredits } from "@/lib/credits";
+import { deductCredits, refundCredits } from "@/lib/credits";
 import { checkRateLimit } from "@/lib/rate-limit-redis";
 import { isGenerationBlocked } from "@/lib/killswitch";
 import { recordGenerationOutcome, recordGenerationError } from "@/lib/circuit-breaker";
@@ -76,12 +77,12 @@ export async function POST(request: NextRequest) {
 
   const size = batchSize as number;
 
-  // --- Credit check ---
-  const creditCheck = await checkCredits(userId, size);
-  if (!creditCheck.allowed) {
+  // --- Atomic credit deduction (deduct BEFORE calling Replicate to prevent race conditions) ---
+  const deducted = await deductCredits(userId, size, undefined, `Generate ${size} icon(s)`);
+  if (!deducted) {
     return apiError(
       ErrorCode.INSUFFICIENT_CREDITS,
-      `Not enough credits. You need ${size} but have ${creditCheck.remaining}.`,
+      `Not enough credits. You need ${size} credits.`,
       402
     );
   }
@@ -119,17 +120,17 @@ export async function POST(request: NextRequest) {
 
     switch (mode) {
       case "remix":
-        basePrompt = buildRemixPrompt(prompt as string);
+        basePrompt = buildRemixPrompt(sanitizePrompt(prompt as string));
         break;
       case "liveops":
-        basePrompt = buildLiveOpsPrompt(theme as string);
+        basePrompt = buildLiveOpsPrompt(sanitizePrompt(theme as string));
         break;
       case "create":
         basePrompt = buildCreatePrompt(
-          appName as string,
-          appDescription as string,
-          (genre as string) || "General",
-          stylePreferences as string | undefined
+          sanitizePrompt(appName as string),
+          sanitizePrompt(appDescription as string),
+          sanitizePrompt((genre as string) || "General"),
+          stylePreferences ? sanitizePrompt(stylePreferences as string) : undefined
         );
         break;
       default:
@@ -218,25 +219,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Only charge for succeeded predictions — pending ones will be billed when polled
+    // Credits were pre-deducted. Refund any failed predictions.
     const succeededCount = results.filter((r) => r.status === "succeeded").length;
-    const totalCredits = succeededCount;
+    const failedCount = results.filter((r) => r.status === "failed").length;
 
-    if (totalCredits > 0) {
-      const deducted = await deductCredits(userId, totalCredits, generation.id);
-      if (!deducted) {
-        return apiError(
-          ErrorCode.INSUFFICIENT_CREDITS,
-          "Credits were consumed by another request. Please try again.",
-          402
-        );
-      }
+    if (failedCount > 0) {
+      await refundCredits(userId, failedCount, generation.id, `Refund ${failedCount} failed prediction(s)`);
     }
 
-    // Update generation record
+    const actualCost = size - failedCount;
+
+    // Update generation record with actual cost
     await db.update(generations).set({
       status: succeededCount > 0 ? "succeeded" : "processing",
-      creditsCost: totalCredits,
+      creditsCost: actualCost,
     }).where(eq(generations.id, generation.id)).catch(() => {
       // Non-critical: best-effort update
     });
@@ -260,9 +256,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       results,
       generationId: generation.id,
-      creditsDeducted: totalCredits,
+      creditsDeducted: actualCost,
     });
   } catch (error) {
+    // Refund all pre-deducted credits on total failure
+    await refundCredits(userId, size, undefined, "Generation failed — full refund");
+
     // Record error for circuit breaker (fire-and-forget)
     recordGenerationError().catch(() => {});
     console.error("Generate error:", error);
