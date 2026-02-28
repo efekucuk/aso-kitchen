@@ -47,6 +47,7 @@ export function UsageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     fetchUsage();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
   }, [fetchUsage]);
 
   return (
