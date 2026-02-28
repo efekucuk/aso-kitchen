@@ -70,7 +70,7 @@ export function GeneratingOverlay() {
       >
         <div className="flex items-center gap-1">
           <span className="text-sm font-medium text-muted-foreground">
-            Crafting your icons
+            Cooking your icons
           </span>
           <span className="flex gap-0.5">
             {[0, 1, 2].map((i) => (

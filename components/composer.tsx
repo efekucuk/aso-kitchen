@@ -234,7 +234,7 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
       <div className="bg-background px-4 py-3">
         <div className="rounded-xl border border-border bg-card/50 flex items-center gap-3 px-4 py-3">
           <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
-          <span className="text-sm text-muted-foreground flex-1">Generating...</span>
+          <span className="text-sm text-muted-foreground flex-1">Cooking...</span>
           <button
             onClick={onCancel}
             className="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors"
