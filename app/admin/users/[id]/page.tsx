@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 
 interface UserDetail {
   user: {
@@ -56,6 +56,8 @@ interface UserDetail {
     status: string;
     creditsCost: number;
     createdAt: string;
+    images: string[];
+    prompt: string | null;
   }[];
   recentTransactions: {
     id: string;
@@ -81,12 +83,13 @@ export default function AdminUserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<UserDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [adjustment, setAdjustment] = useState("");
   const [reason, setReason] = useState("");
   const [adjusting, setAdjusting] = useState(false);
+  const [showOverride, setShowOverride] = useState(false);
   const [editMonthlyUsed, setEditMonthlyUsed] = useState(0);
   const [editMonthlyCredits, setEditMonthlyCredits] = useState(0);
   const [editBonusCredits, setEditBonusCredits] = useState(0);
+  const [expandedGen, setExpandedGen] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/admin/users/${id}`)
@@ -103,6 +106,14 @@ export default function AdminUserDetailPage() {
       setEditBonusCredits(data.balance.bonusCredits);
     }
   }, [data?.balance]);
+
+  const refreshData = async () => {
+    const refreshed = await fetch(`/api/admin/users/${id}`).then((r) =>
+      r.json()
+    );
+    setData(refreshed);
+    setReason("");
+  };
 
   const handleAdjust = async (amount: number) => {
     if (!reason.trim()) {
@@ -124,13 +135,7 @@ export default function AdminUserDetailPage() {
       });
 
       if (res.ok) {
-        // Refresh data
-        const refreshed = await fetch(`/api/admin/users/${id}`).then((r) =>
-          r.json()
-        );
-        setData(refreshed);
-        setAdjustment("");
-        setReason("");
+        await refreshData();
       } else {
         const err = await res.json();
         alert(err.error || "Failed to adjust credits");
@@ -176,11 +181,8 @@ export default function AdminUserDetailPage() {
       });
 
       if (res.ok) {
-        const refreshed = await fetch(`/api/admin/users/${id}`).then((r) =>
-          r.json()
-        );
-        setData(refreshed);
-        setReason("");
+        await refreshData();
+        setShowOverride(false);
       } else {
         const err = await res.json();
         alert(err.error || "Failed to set credits");
@@ -197,8 +199,6 @@ export default function AdminUserDetailPage() {
     (editMonthlyUsed !== data.balance.monthlyUsed ||
       editMonthlyCredits !== data.balance.monthlyCredits ||
       editBonusCredits !== data.balance.bonusCredits);
-
-  const computedRemaining = editMonthlyCredits - editMonthlyUsed + editBonusCredits;
 
   if (loading) {
     return (
@@ -222,6 +222,10 @@ export default function AdminUserDetailPage() {
 
   const { user, balance, subscription, recentGenerations, recentTransactions, totalGenerations } =
     data;
+
+  const remaining = balance
+    ? balance.monthlyCredits - balance.monthlyUsed + balance.bonusCredits
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -288,79 +292,39 @@ export default function AdminUserDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Credit Balance</CardTitle>
+            {balance && (
+              <CardDescription className="text-xs">
+                Resets {new Date(balance.cycleResetAt).toLocaleDateString()}
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent>
             {balance ? (
-              <>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm mb-3">
-                  <div>
-                    <label className="text-muted-foreground text-xs">Monthly Used</label>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        value={editMonthlyUsed}
-                        onChange={(e) =>
-                          setEditMonthlyUsed(
-                            Math.max(0, Math.min(1000, parseInt(e.target.value) || 0))
-                          )
-                        }
-                        className="h-8 w-20 tabular-nums"
-                        disabled={adjusting}
-                      />
-                      <span className="text-muted-foreground">/ {editMonthlyCredits}</span>
+              <div className="space-y-4">
+                {/* Read-only summary */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-lg border border-border p-2.5 text-center">
+                    <div className="text-lg tabular-nums font-semibold">{remaining}</div>
+                    <div className="text-[10px] text-muted-foreground">Remaining</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-2.5 text-center">
+                    <div className="text-lg tabular-nums font-semibold">
+                      {balance.monthlyUsed}
+                      <span className="text-xs text-muted-foreground font-normal">/{balance.monthlyCredits}</span>
                     </div>
+                    <div className="text-[10px] text-muted-foreground">Monthly</div>
                   </div>
-                  <div>
-                    <label className="text-muted-foreground text-xs">Monthly Allocation</label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={1000}
-                      value={editMonthlyCredits}
-                      onChange={(e) =>
-                        setEditMonthlyCredits(
-                          Math.max(0, Math.min(1000, parseInt(e.target.value) || 0))
-                        )
-                      }
-                      className="h-8 w-20 tabular-nums mt-0.5"
-                      disabled={adjusting}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-muted-foreground text-xs">Bonus Credits</label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={5000}
-                      value={editBonusCredits}
-                      onChange={(e) =>
-                        setEditBonusCredits(
-                          Math.max(0, Math.min(5000, parseInt(e.target.value) || 0))
-                        )
-                      }
-                      className="h-8 w-20 tabular-nums mt-0.5"
-                      disabled={adjusting}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-muted-foreground text-xs">Remaining</label>
-                    <div className="tabular-nums font-medium mt-0.5 h-8 flex items-center">
-                      {computedRemaining}
-                    </div>
-                  </div>
-                  <div className="col-span-2 flex justify-between">
-                    <span className="text-muted-foreground text-xs">Resets</span>
-                    <span className="text-xs">
-                      {new Date(balance.cycleResetAt).toLocaleDateString()}
-                    </span>
+                  <div className="rounded-lg border border-border p-2.5 text-center">
+                    <div className="text-lg tabular-nums font-semibold">{balance.bonusCredits}</div>
+                    <div className="text-[10px] text-muted-foreground">Bonus</div>
                   </div>
                 </div>
 
-                <Separator className="my-3" />
+                <Separator />
 
+                {/* Quick actions */}
                 <div className="space-y-2">
+                  <label className="text-xs font-medium">Gift Bonus Credits</label>
                   <Input
                     placeholder="Reason (required)"
                     value={reason}
@@ -368,41 +332,120 @@ export default function AdminUserDetailPage() {
                     className="text-sm h-8"
                     disabled={adjusting}
                   />
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Button
-                      size="sm"
-                      disabled={adjusting || !creditsDirty || !reason.trim()}
-                      onClick={handleSetCredits}
-                    >
-                      Save Changes
-                    </Button>
-                    <div className="flex items-center gap-1">
-                      {[-10, 10, 25].map((amt) => (
-                        <Button
-                          key={amt}
-                          variant="outline"
-                          size="sm"
-                          disabled={adjusting || !reason.trim()}
-                          onClick={() => handleAdjust(amt)}
-                        >
-                          {amt > 0 ? `+${amt}` : amt}
-                        </Button>
-                      ))}
+                  <div className="flex items-center gap-1.5">
+                    {[10, 25, 50, 100].map((amt) => (
                       <Button
+                        key={amt}
                         variant="outline"
                         size="sm"
                         disabled={adjusting || !reason.trim()}
-                        onClick={() => {
-                          setEditMonthlyUsed(editMonthlyCredits);
-                          setEditBonusCredits(0);
-                        }}
+                        onClick={() => handleAdjust(amt)}
+                        className="flex-1"
                       >
-                        Zero Out
+                        +{amt}
                       </Button>
-                    </div>
+                    ))}
                   </div>
                 </div>
-              </>
+
+                <Separator />
+
+                {/* Manual override (collapsed) */}
+                <div>
+                  <button
+                    onClick={() => setShowOverride(!showOverride)}
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showOverride ? (
+                      <ChevronDown className="h-3 w-3" />
+                    ) : (
+                      <ChevronRight className="h-3 w-3" />
+                    )}
+                    Manual Override
+                  </button>
+
+                  {showOverride && (
+                    <div className="mt-3 space-y-3 rounded-lg border border-border p-3">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-muted-foreground text-[10px]">Monthly Used</label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={1000}
+                            value={editMonthlyUsed}
+                            onChange={(e) =>
+                              setEditMonthlyUsed(
+                                Math.max(0, Math.min(1000, parseInt(e.target.value) || 0))
+                              )
+                            }
+                            className="h-7 tabular-nums text-sm"
+                            disabled={adjusting}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-muted-foreground text-[10px]">Allocation</label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={1000}
+                            value={editMonthlyCredits}
+                            onChange={(e) =>
+                              setEditMonthlyCredits(
+                                Math.max(0, Math.min(1000, parseInt(e.target.value) || 0))
+                              )
+                            }
+                            className="h-7 tabular-nums text-sm"
+                            disabled={adjusting}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-muted-foreground text-[10px]">Bonus</label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={5000}
+                            value={editBonusCredits}
+                            onChange={(e) =>
+                              setEditBonusCredits(
+                                Math.max(0, Math.min(5000, parseInt(e.target.value) || 0))
+                              )
+                            }
+                            className="h-7 tabular-nums text-sm"
+                            disabled={adjusting}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          disabled={adjusting || !creditsDirty || !reason.trim()}
+                          onClick={handleSetCredits}
+                          className="text-xs"
+                        >
+                          Save Changes
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={adjusting || !reason.trim()}
+                          onClick={() => {
+                            setEditMonthlyUsed(editMonthlyCredits);
+                            setEditBonusCredits(0);
+                            handleSetCredits();
+                          }}
+                          className="text-xs text-destructive hover:text-destructive"
+                        >
+                          Zero Out
+                        </Button>
+                        {!reason.trim() && (
+                          <span className="text-[10px] text-muted-foreground">Enter a reason above</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">No credit balance</p>
             )}
@@ -457,6 +500,104 @@ export default function AdminUserDetailPage() {
         </Card>
       )}
 
+      {/* Recent generations with previews */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Recent Generations</CardTitle>
+          <CardDescription className="text-xs">Last 20 — click to expand</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recentGenerations.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No generations
+            </p>
+          ) : (
+            <div className="space-y-1">
+              {recentGenerations.map((gen) => {
+                const isExpanded = expandedGen === gen.id;
+                return (
+                  <div key={gen.id} className="rounded-lg border border-border overflow-hidden">
+                    <button
+                      onClick={() => setExpandedGen(isExpanded ? null : gen.id)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/50 transition-colors"
+                    >
+                      {/* Thumbnail */}
+                      {gen.images.length > 0 ? (
+                        <img
+                          src={gen.images[0]}
+                          alt=""
+                          className="h-8 w-8 rounded object-cover shrink-0 checkerboard"
+                        />
+                      ) : (
+                        <div className="h-8 w-8 rounded bg-muted shrink-0" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs text-muted-foreground truncate">
+                          {gen.prompt || "No prompt"}
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] shrink-0 capitalize">
+                        {gen.mode}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] shrink-0 ${STATUS_COLORS[gen.status] || ""}`}
+                      >
+                        {gen.status}
+                      </Badge>
+                      <span className="text-xs tabular-nums text-muted-foreground shrink-0 w-14 text-right">
+                        {gen.creditsCost} cr
+                      </span>
+                      <span className="text-[10px] text-muted-foreground shrink-0 w-20 text-right">
+                        {new Date(gen.createdAt).toLocaleDateString()}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
+                      )}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="border-t border-border px-3 py-3 space-y-2 bg-accent/30">
+                        {gen.prompt && (
+                          <p className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">Prompt:</span> {gen.prompt}
+                          </p>
+                        )}
+                        {gen.images.length > 0 ? (
+                          <div className="flex gap-2 flex-wrap">
+                            {gen.images.map((url, i) => (
+                              <a
+                                key={i}
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Result ${i + 1}`}
+                                  className="h-24 w-24 rounded-lg object-cover checkerboard border border-border hover:ring-2 hover:ring-primary/50 transition-shadow"
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">No images</p>
+                        )}
+                        <p className="text-[10px] font-mono text-muted-foreground">
+                          ID: {gen.id}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Recent transactions */}
       <Card>
         <CardHeader>
@@ -502,57 +643,6 @@ export default function AdminUserDetailPage() {
                     className="text-center text-muted-foreground py-4"
                   >
                     No transactions
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      {/* Recent generations */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Recent Generations</CardTitle>
-          <CardDescription className="text-xs">Last 20</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Mode</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Credits</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentGenerations.map((gen) => (
-                <TableRow key={gen.id}>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {new Date(gen.createdAt).toLocaleString()}
-                  </TableCell>
-                  <TableCell className="capitalize text-sm">{gen.mode}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] ${STATUS_COLORS[gen.status] || ""}`}
-                    >
-                      {gen.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">
-                    {gen.creditsCost}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {recentGenerations.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    className="text-center text-muted-foreground py-4"
-                  >
-                    No generations
                   </TableCell>
                 </TableRow>
               )}

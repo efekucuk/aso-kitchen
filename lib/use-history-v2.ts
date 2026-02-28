@@ -137,7 +137,7 @@ export function useHistoryV2() {
                 sourceImageUrl: rootGen.input?.imageUrl || rootGen.input?.sourceImageUrl,
               },
               results: latestLeaf.results,
-              label: rootGen.label || "",
+              label: rootGen.label || rootGen.input?.prompt?.slice(0, 50) || rootGen.input?.appName || "Generation",
               pinned: rootGen.favorite || false,
               tree: treeSnapshots.length > 1 ? treeSnapshots : undefined,
             });
