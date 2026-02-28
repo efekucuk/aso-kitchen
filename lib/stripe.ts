@@ -29,7 +29,13 @@ export async function getOrCreateCustomer(
   });
 
   if (sub?.stripeCustomerId) {
-    return sub.stripeCustomerId;
+    // Verify the customer still exists in Stripe (catches test-mode IDs in live-mode)
+    try {
+      await stripe.customers.retrieve(sub.stripeCustomerId);
+      return sub.stripeCustomerId;
+    } catch {
+      // Customer doesn't exist — fall through to create a new one
+    }
   }
 
   // Create Stripe customer
@@ -38,6 +44,14 @@ export async function getOrCreateCustomer(
     name: name || undefined,
     metadata: { userId },
   });
+
+  // Update stale subscription record with new customer ID
+  if (sub?.stripeCustomerId) {
+    await db
+      .update(subscriptions)
+      .set({ stripeCustomerId: customer.id })
+      .where(eq(subscriptions.userId, userId));
+  }
 
   return customer.id;
 }
