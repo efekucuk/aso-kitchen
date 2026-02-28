@@ -16,7 +16,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="h-screen overflow-hidden flex flex-col bg-background text-foreground">
       <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 h-14">
           <nav className="flex items-center gap-6">
@@ -38,7 +38,7 @@ export default async function AdminLayout({
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl w-full px-6 py-8 flex-1 overflow-y-auto">{children}</main>
     </div>
   );
 }

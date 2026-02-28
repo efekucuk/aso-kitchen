@@ -497,7 +497,7 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
               readOnly={!!state.pendingUpscale}
               rows={1}
               maxLength={2000}
-              className={`w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[28px] py-1${state.pendingUpscale ? " opacity-50 cursor-default" : ""}`}
+              className={`w-full resize-none bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[28px] py-1${state.pendingUpscale ? " opacity-50 cursor-default" : ""}`}
             />
             {state.inputText.length > 1500 && (
               <span className="absolute right-0 bottom-0 text-xs text-muted-foreground pointer-events-none">

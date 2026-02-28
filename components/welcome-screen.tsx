@@ -99,8 +99,8 @@ export function WelcomeScreen({
           ))}
         </div>
 
-        {/* Example prompts */}
-        <div className="space-y-2.5">
+        {/* Example prompts — hidden on mobile to save space */}
+        <div className="hidden sm:block space-y-2.5">
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider text-center">
             Try an example
           </p>
