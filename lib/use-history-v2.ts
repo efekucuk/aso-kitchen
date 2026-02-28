@@ -90,7 +90,7 @@ export function useHistoryV2() {
                     imageUrl: r.imageUrl as string,
                     resolution: (r.resolution || "1K") as Resolution,
                   }));
-                if (results.length === 0 && gen.status !== "processing") return null;
+                if (results.length === 0) return null;
 
                 const createdAt =
                   typeof gen.createdAt === "string"
@@ -114,23 +114,17 @@ export function useHistoryV2() {
               })
               .filter(Boolean) as TreeNodeSnapshot[];
 
-            // Skip sessions with no displayable nodes (no results AND not processing)
-            const hasProcessing = genIds.some((gid) => genById.get(gid)?.status === "processing");
-            if (treeSnapshots.length === 0 && !hasProcessing) continue;
+            if (treeSnapshots.length === 0) continue;
 
             // Sort by createdAt so the tree renders in order
             treeSnapshots.sort((a, b) => a.createdAt - b.createdAt);
 
             // Use the latest leaf's results for sidebar thumbnails
-            let leafResults: { imageUrl: string; resolution: Resolution }[] = [];
-            if (treeSnapshots.length > 0) {
-              const parentIds = new Set(treeSnapshots.map((s) => s.parentId).filter(Boolean));
-              const leaves = treeSnapshots.filter((s) => !parentIds.has(s.id));
-              const latestLeaf = leaves.reduce((latest, s) =>
-                s.createdAt > latest.createdAt ? s : latest
-              );
-              leafResults = latestLeaf.results;
-            }
+            const parentIds = new Set(treeSnapshots.map((s) => s.parentId).filter(Boolean));
+            const leaves = treeSnapshots.filter((s) => !parentIds.has(s.id));
+            const latestLeaf = leaves.reduce((latest, s) =>
+              s.createdAt > latest.createdAt ? s : latest
+            );
 
             serverItems.push({
               id: rootId,
@@ -142,8 +136,8 @@ export function useHistoryV2() {
                 // DB stores "imageUrl" but HistoryItem expects "sourceImageUrl"
                 sourceImageUrl: rootGen.input?.imageUrl || rootGen.input?.sourceImageUrl,
               },
-              results: leafResults,
-              label: rootGen.label || rootGen.input?.prompt?.slice(0, 50) || "Generating...",
+              results: latestLeaf.results,
+              label: rootGen.label || "",
               pinned: rootGen.favorite || false,
               tree: treeSnapshots.length > 1 ? treeSnapshots : undefined,
             });

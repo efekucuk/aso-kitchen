@@ -78,7 +78,6 @@ export async function createPrediction(
 
     if (data.status === "succeeded") {
       return {
-        predictionId: data.id,
         imageUrl: data.output,
         status: "succeeded" as const,
       };
