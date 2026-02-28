@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
           status: r.status,
         })),
     }))
-    .filter((gen) => gen.results.length > 0 || gen.status === "processing");
+    .filter((gen) => gen.results.length > 0);
 
   return NextResponse.json({
     items: history,

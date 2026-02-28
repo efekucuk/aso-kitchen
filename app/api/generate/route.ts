@@ -191,26 +191,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fire all predictions in parallel, but persist IDs as each resolves
-    // so they survive page refresh
-    const results: PredictionResult[] = new Array(size);
-    await Promise.all(
-      promises.map(async (p, i) => {
-        const result = await p;
-        results[i] = result;
-        // Persist prediction ID to DB immediately
-        if (result.predictionId) {
-          await db.insert(generationResults).values({
-            generationId: generation.id,
-            predictionId: result.predictionId,
-            status: result.status as "starting" | "processing" | "succeeded" | "failed",
-            imageUrl: null,
-            replicateUrl: result.imageUrl || null,
-            resolution,
-          }).catch(() => {});
-        }
-      })
-    );
+    const results = await Promise.all(promises);
+
+    // Record outcome for circuit breaker (fire-and-forget)
+    recordGenerationOutcome(results).catch(() => {});
 
     // Upload succeeded images to R2 in parallel (Replicate CDN URLs expire)
     // Store R2 keys in DB, return presigned URLs to client
@@ -242,6 +226,7 @@ export async function POST(request: NextRequest) {
         results[index] = { ...results[index], imageUrl: signedUrl };
       } else {
         console.error("R2 upload failed:", outcome.reason);
+        // Keep Replicate URL as fallback
       }
     }
 
@@ -259,22 +244,24 @@ export async function POST(request: NextRequest) {
     await db.update(generations).set({
       status: succeededCount > 0 ? "succeeded" : "processing",
       creditsCost: actualCost,
-    }).where(eq(generations.id, generation.id)).catch(() => {});
+    }).where(eq(generations.id, generation.id)).catch(() => {
+      // Non-critical: best-effort update
+    });
 
-    // Update generation results with R2 keys and final status
-    for (let i = 0; i < results.length; i++) {
-      const predId = results[i].predictionId;
-      if (!predId) continue;
-      await db
-        .update(generationResults)
-        .set({
-          status: results[i].status as "starting" | "processing" | "succeeded" | "failed",
-          imageUrl: r2Keys[i] || results[i].imageUrl || null,
-          replicateUrl: results[i].imageUrl || null,
-          completedAt: results[i].status === "succeeded" || results[i].status === "failed" ? new Date() : null,
-        })
-        .where(eq(generationResults.predictionId, predId))
-        .catch(() => {});
+    // Insert generation results — store R2 keys (not signed URLs) in DB
+    const resultInserts = results.map((r, i) => ({
+      generationId: generation.id,
+      predictionId: r.predictionId || null,
+      status: r.status as "starting" | "processing" | "succeeded" | "failed",
+      imageUrl: r2Keys[i] || r.imageUrl || null,
+      replicateUrl: r.imageUrl || null,
+      resolution,
+    }));
+
+    if (resultInserts.length > 0) {
+      await db.insert(generationResults).values(resultInserts).catch(() => {
+        // Non-critical
+      });
     }
 
     return NextResponse.json({
