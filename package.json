@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "dev:stripe": "stripe listen --forward-to localhost:3000/api/stripe/webhook",
+    "dev:db": "docker compose up -d db",
+    "dev:db:stop": "docker compose down",
+    "dev:db:reset": "docker compose down -v && docker compose up -d db",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

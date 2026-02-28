@@ -467,6 +467,15 @@ function ASOKitchenInner() {
       addToHistory(newItem);
     }
 
+    // Persist label to DB so it survives page refresh
+    if (newItem.label) {
+      fetch(`/api/history/${finalHistoryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: newItem.label }),
+      }).catch(() => {});
+    }
+
     // Clear input after successful generation
     dispatch({ type: "SET_INPUT_TEXT", payload: "" });
 

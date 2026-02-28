@@ -8,8 +8,10 @@ import {
   creditTransactions,
   subscriptions,
   generations,
+  generationResults,
 } from "@/lib/db/schema";
-import { eq, sql, count } from "drizzle-orm";
+import { eq, sql, count, inArray } from "drizzle-orm";
+import { getPresignedUrls } from "@/lib/r2";
 
 export async function GET(
   _request: NextRequest,
@@ -57,11 +59,60 @@ export async function GET(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Fetch results (images) for recent generations
+    const genIds = recentGenerations.map((g) => g.id);
+    let results: { generationId: string; imageUrl: string | null; status: string }[] = [];
+    if (genIds.length > 0) {
+      results = await db
+        .select({
+          generationId: generationResults.generationId,
+          imageUrl: generationResults.imageUrl,
+          status: generationResults.status,
+        })
+        .from(generationResults)
+        .where(inArray(generationResults.generationId, genIds));
+    }
+
+    // Presign all image URLs
+    const allImageUrls = results
+      .filter((r) => r.imageUrl && r.status === "succeeded")
+      .map((r) => r.imageUrl!);
+    const presignedMap = allImageUrls.length > 0
+      ? await getPresignedUrls(allImageUrls)
+      : new Map<string, string>();
+
+    // Group results by generation
+    const resultsByGen = new Map<string, string[]>();
+    for (const r of results) {
+      if (r.imageUrl && r.status === "succeeded") {
+        const signed = presignedMap.get(r.imageUrl) || r.imageUrl;
+        const existing = resultsByGen.get(r.generationId) || [];
+        existing.push(signed);
+        resultsByGen.set(r.generationId, existing);
+      }
+    }
+
+    // Attach images and prompt to generations
+    const generationsWithImages = recentGenerations.map((gen) => {
+      let input = gen.input;
+      // Handle case where JSONB is returned as a string
+      if (typeof input === "string") {
+        try { input = JSON.parse(input); } catch { input = null; }
+      }
+      const inputObj = input as Record<string, unknown> | null;
+      return {
+        ...gen,
+        input: undefined, // Don't leak full input to client
+        images: resultsByGen.get(gen.id) || [],
+        prompt: (inputObj?.prompt as string) || null,
+      };
+    });
+
     return NextResponse.json({
       user,
       balance: balance || null,
       subscription: subscription || null,
-      recentGenerations,
+      recentGenerations: generationsWithImages,
       recentTransactions,
       totalGenerations: totalGenCount[0]?.count || 0,
     });
