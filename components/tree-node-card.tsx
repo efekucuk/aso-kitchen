@@ -110,55 +110,51 @@ export function TreeNodeCard({
     />
   ));
 
-  // ─── Single result: cardless compact layout ───
+  // ─── Single result: card layout (matches multi-result frame) ───
   if (isSingle) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
-        className="flex flex-col items-center gap-1.5 w-full"
+        className="w-full max-w-[260px] sm:max-w-[340px]"
       >
-        {/* Badges row */}
-        <div className="flex items-center justify-center gap-2 flex-wrap">
-          {headerBadges}
-        </div>
+        <div className="rounded-xl border border-border/50 bg-card/30 p-3 sm:p-4">
+          {/* Header: badges + prompt */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-2">
+            {headerBadges}
+            {node.input.prompt && (
+              <span
+                onClick={promptIsLong ? togglePrompt : undefined}
+                className={`text-xs text-muted-foreground flex-1 min-w-0 ${
+                  promptExpanded ? "whitespace-normal" : "truncate"
+                } ${promptIsLong ? "cursor-pointer hover:text-foreground transition-colors" : ""}`}
+              >
+                {node.input.prompt}
+              </span>
+            )}
+          </div>
 
-        {/* Prompt */}
-        {node.input.prompt && (
-          <p
-            onClick={promptIsLong ? togglePrompt : undefined}
-            className={`text-xs text-center text-muted-foreground max-w-[280px] sm:max-w-[360px] ${
-              promptExpanded ? "" : "line-clamp-2"
-            } ${promptIsLong ? "cursor-pointer hover:text-foreground transition-colors" : ""}`}
-          >
-            {node.input.prompt}
-          </p>
-        )}
-
-        {/* Generating state */}
-        {node.generating && node.results.length === 0 && (
-          <div className="w-[200px] sm:w-[280px] aspect-square rounded-xl border border-border bg-muted/20 flex items-center justify-center">
-            <div className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span className="text-sm text-muted-foreground">Generating...</span>
+          {/* Generating state */}
+          {node.generating && node.results.length === 0 && (
+            <div className="aspect-square rounded-xl border border-border bg-muted/20 flex items-center justify-center">
+              <div className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                <span className="text-sm text-muted-foreground">Generating...</span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Error state */}
-        {node.error && (
-          <div className="w-[200px] sm:w-[280px] rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-            <p className="text-sm text-destructive">{node.error}</p>
-          </div>
-        )}
+          {/* Error state */}
+          {node.error && (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+              <p className="text-sm text-destructive">{node.error}</p>
+            </div>
+          )}
 
-        {/* Single result */}
-        {node.results.length > 0 && (
-          <div className="w-[200px] sm:w-[280px]">
-            {resultCards[0]}
-          </div>
-        )}
+          {/* Single result */}
+          {node.results.length > 0 && resultCards[0]}
+        </div>
 
         <ImagePreviewDialog
           imageUrl={previewResult?.imageUrl ?? null}
