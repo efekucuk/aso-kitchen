@@ -196,26 +196,37 @@ export async function POST(request: NextRequest) {
     // Record outcome for circuit breaker (fire-and-forget)
     recordGenerationOutcome(results).catch(() => {});
 
-    // Upload succeeded images to R2 (Replicate CDN URLs expire)
+    // Upload succeeded images to R2 in parallel (Replicate CDN URLs expire)
     // Store R2 keys in DB, return presigned URLs to client
     const r2Keys: (string | null)[] = new Array(results.length).fill(null);
+    const uploadPromises: Promise<{ index: number; r2Key: string; signedUrl: string }>[] = [];
+
     for (let i = 0; i < results.length; i++) {
       if (results[i].status === "succeeded" && results[i].imageUrl) {
-        try {
-          const r2Key = await uploadImageFromUrl(
-            results[i].imageUrl!,
-            userId,
-            generation.id,
-            i
-          );
-          r2Keys[i] = r2Key;
-          // Return presigned URL to client for immediate display
-          const signedUrl = await getPresignedUrl(r2Key);
-          results[i] = { ...results[i], imageUrl: signedUrl };
-        } catch (err) {
-          console.error(`R2 upload failed for result ${i}:`, err);
-          // Keep Replicate URL as fallback
-        }
+        uploadPromises.push(
+          (async (idx: number) => {
+            const r2Key = await uploadImageFromUrl(
+              results[idx].imageUrl!,
+              userId,
+              generation.id,
+              idx
+            );
+            const signedUrl = await getPresignedUrl(r2Key);
+            return { index: idx, r2Key, signedUrl };
+          })(i)
+        );
+      }
+    }
+
+    const settled = await Promise.allSettled(uploadPromises);
+    for (const outcome of settled) {
+      if (outcome.status === "fulfilled") {
+        const { index, r2Key, signedUrl } = outcome.value;
+        r2Keys[index] = r2Key;
+        results[index] = { ...results[index], imageUrl: signedUrl };
+      } else {
+        console.error("R2 upload failed:", outcome.reason);
+        // Keep Replicate URL as fallback
       }
     }
 
