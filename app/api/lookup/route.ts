@@ -57,6 +57,10 @@ export async function GET(request: NextRequest) {
       iconThumb: app.artworkUrl100,
       description: app.description,
       genre: app.primaryGenreName,
+      genres: app.genres || [],
+      developer: app.artistName || null,
+      rating: app.averageUserRating ? Math.round(app.averageUserRating * 10) / 10 : null,
+      ratingCount: app.userRatingCount || null,
     });
   } catch {
     return apiError(ErrorCode.INTERNAL_ERROR, "Failed to fetch app data.", 500);

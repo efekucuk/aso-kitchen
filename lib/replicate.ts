@@ -24,10 +24,17 @@ async function withRetry<T>(
   throw lastError!;
 }
 
+export interface ReplicateMetrics {
+  started_at?: string;
+  completed_at?: string;
+  predict_time?: number;
+}
+
 export interface PredictionResult {
   imageUrl?: string;
   predictionId?: string;
   status: "succeeded" | "processing" | "starting" | "failed";
+  metrics?: ReplicateMetrics;
 }
 
 export async function createPrediction(
@@ -164,19 +171,29 @@ export async function pollPrediction(id: string): Promise<PredictionResult> {
 
   const data = await response.json();
 
+  const metrics: ReplicateMetrics | undefined = data.metrics
+    ? {
+        started_at: data.metrics.started_at,
+        completed_at: data.metrics.completed_at,
+        predict_time: data.metrics.predict_time,
+      }
+    : undefined;
+
   if (data.status === "succeeded") {
     return {
       imageUrl: data.output,
       status: "succeeded",
+      metrics,
     };
   }
 
   if (data.status === "failed") {
-    return { status: "failed" };
+    return { status: "failed", metrics };
   }
 
   return {
     predictionId: data.id,
     status: data.status,
+    metrics,
   };
 }

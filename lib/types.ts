@@ -1,6 +1,19 @@
 export type Mode = "remix" | "liveops" | "create";
 
-export type Theme = "holiday" | "halloween" | "valentines" | "summer" | "newyear";
+export type Theme =
+  | "halloween"
+  | "holiday"
+  | "newyear"
+  | "valentines"
+  | "stpatricks"
+  | "easter"
+  | "summer"
+  | "backtoschool"
+  | "thanksgiving"
+  | "worldcup"
+  | "lunar"
+  | "blackfriday"
+  | "anniversary";
 
 export type BatchSize = 1 | 2 | 3;
 
@@ -18,6 +31,10 @@ export interface AppData {
   iconThumb: string;
   description: string;
   genre: string;
+  genres?: string[];
+  developer?: string | null;
+  rating?: number | null;
+  ratingCount?: number | null;
 }
 
 export interface GenerationResult {
@@ -54,7 +71,8 @@ export interface HistoryItem {
   };
   results: HistoryResult[];
   label: string;
-  favorite: boolean;
+  pinned: boolean;
+  tree?: TreeNodeSnapshot[];
 }
 
 export const APP_CATEGORIES = [
@@ -87,6 +105,32 @@ export interface StylePreset {
   promptFragment: string;
 }
 
+export interface TreeNode {
+  id: string;
+  parentId: string | null;
+  parentResultIndex: number | null;
+  input: {
+    prompt?: string;
+    sourceImageUrl?: string;
+    theme?: Theme;
+    mode: Mode;
+    batchSize: BatchSize;
+  };
+  results: GenerationResult[];
+  createdAt: number;
+  generating: boolean;
+  error: string | null;
+}
+
+export interface TreeNodeSnapshot {
+  id: string;
+  parentId: string | null;
+  parentResultIndex: number | null;
+  input: TreeNode["input"];
+  results: HistoryResult[];
+  createdAt: number;
+}
+
 export interface GenerateParams {
   mode: Mode;
   batchSize: BatchSize;
@@ -101,4 +145,6 @@ export interface GenerateParams {
   stylePreset?: string;
   brandColors?: string[];
   referenceImages?: string[];
+  parentGenerationId?: string;
+  parentResultIndex?: number;
 }

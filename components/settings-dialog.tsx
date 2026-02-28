@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Eye, EyeOff, ExternalLink, Plus, Trash2, Copy, Loader2 } from "lucide-react";
+import { ExternalLink, Plus, Trash2, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const BATCH_OPTIONS = [1, 2, 3] as const;
@@ -42,8 +42,6 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const { data: session } = useSession();
   const [defaultBatch, setDefaultBatch] = useState<1 | 2 | 3>(2);
   const [defaultStyle, setDefaultStyle] = useState("");
-  const [apiToken, setApiToken] = useState("");
-  const [showToken, setShowToken] = useState(false);
 
   // API Keys state (Studio only)
   const [apiKeys, setApiKeys] = useState<ApiKeyInfo[]>([]);
@@ -90,7 +88,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
         setNewKeyName("");
       }
     } catch {
-      toast.error("Failed to create API key");
+      toast.error("Couldn't create API key");
     } finally {
       setCreatingKey(false);
     }
@@ -104,7 +102,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
         toast.success("API key revoked");
       }
     } catch {
-      toast.error("Failed to revoke key");
+      toast.error("Couldn't revoke that key");
     }
   };
 
@@ -133,9 +131,6 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 API Keys
               </TabsTrigger>
             )}
-            <TabsTrigger value="api" className="flex-1">
-              API
-            </TabsTrigger>
             <TabsTrigger value="about" className="flex-1">
               About
             </TabsTrigger>
@@ -221,7 +216,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               {newKeyValue && (
                 <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
                   <p className="text-xs font-medium text-primary">
-                    Key created! Copy it now — it won&apos;t be shown again.
+                    Key created! Copy it now. It won&apos;t be shown again.
                   </p>
                   <div className="flex gap-2">
                     <code className="flex-1 rounded bg-background px-2 py-1.5 text-xs font-mono text-foreground break-all">
@@ -312,41 +307,6 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
             </TabsContent>
           )}
 
-          <TabsContent value="api" className="mt-4 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Replicate API Token
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Provide your own token for unlimited generations. Get one
-                at replicate.com.
-              </p>
-              <div className="relative">
-                <Input
-                  type={showToken ? "text" : "password"}
-                  value={apiToken}
-                  onChange={(e) => setApiToken(e.target.value)}
-                  placeholder="r8_..."
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowToken(!showToken)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showToken ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              <Button variant="outline" size="sm" disabled className="w-full mt-2">
-                Save Token
-              </Button>
-            </div>
-          </TabsContent>
-
           <TabsContent value="about" className="mt-4 space-y-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -354,32 +314,46 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 <span className="text-sm font-medium">0.1.0</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Model</span>
-                <span className="text-sm font-medium">Nano Banana 2</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Framework</span>
-                <span className="text-sm font-medium">Next.js 16</span>
+                <span className="text-sm text-muted-foreground">Generation</span>
+                <span className="text-sm font-medium">Multi-model</span>
               </div>
             </div>
 
             <div className="pt-2 border-t border-border space-y-2">
               <a
-                href="https://replicate.com"
+                href="https://aso.kitchen"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
               >
-                Replicate
+                Website
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <a
-                href="https://github.com"
+                href="https://aso.kitchen/contact"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
               >
-                GitHub
+                Contact Us
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href="https://aso.kitchen/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+              >
+                Privacy Policy
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href="https://aso.kitchen/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+              >
+                Terms of Service
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>

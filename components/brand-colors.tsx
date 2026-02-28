@@ -15,7 +15,6 @@ export function BrandColors({ colors, onChange }: BrandColorsProps) {
 
   const addColor = () => {
     if (colors.length >= 3) return;
-    // Pick a default that isn't already used
     const next =
       DEFAULT_COLORS.find((c) => !colors.includes(c)) || "#000000";
     onChange([...colors, next]);
@@ -53,13 +52,16 @@ export function BrandColors({ colors, onChange }: BrandColorsProps) {
       </div>
 
       {colors.length > 0 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {colors.map((color, i) => (
-            <div key={i} className="flex items-center gap-1.5">
+            <div
+              key={i}
+              className="flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-1"
+            >
               <button
                 type="button"
                 onClick={() => inputRefs.current[i]?.click()}
-                className="h-7 w-7 rounded-full border border-border shadow-sm cursor-pointer hover:scale-110 transition-transform"
+                className="h-5 w-5 rounded-full border border-border/50 shadow-sm cursor-pointer hover:scale-110 transition-transform shrink-0"
                 style={{ backgroundColor: color }}
               />
               <input
@@ -78,13 +80,13 @@ export function BrandColors({ colors, onChange }: BrandColorsProps) {
                     updateColor(i, v);
                   }
                 }}
-                className="w-[72px] h-7 rounded-md border border-border bg-background px-1.5 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-[60px] bg-transparent text-[11px] font-mono text-muted-foreground focus:text-foreground focus:outline-none"
                 maxLength={7}
               />
               <button
                 type="button"
                 onClick={() => removeColor(i)}
-                className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                className="h-4 w-4 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 <X className="h-3 w-3" />
               </button>

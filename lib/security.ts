@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 
 const ALLOWED_ORIGINS = [
   process.env.NEXTAUTH_URL,
-  "https://asokitchen.com",
-  "https://www.asokitchen.com",
+  "https://aso.kitchen",
+  "https://www.aso.kitchen",
 ].filter(Boolean) as string[];
 
 /**

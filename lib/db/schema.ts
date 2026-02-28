@@ -20,6 +20,7 @@ export const subscriptionStatusEnum = pgEnum("subscription_status", [
   "active",
   "past_due",
   "canceled",
+  "canceling",
   "trialing",
   "incomplete",
 ]);
@@ -170,11 +171,14 @@ export const generations = pgTable(
     input: jsonb("input"),
     label: text("label"),
     favorite: boolean("favorite").default(false).notNull(),
+    parentGenerationId: text("parent_generation_id"),
+    parentResultIndex: integer("parent_result_index"),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
   (gen) => [
     index("generations_user_idx").on(gen.userId),
     index("generations_created_idx").on(gen.createdAt),
+    index("generations_parent_idx").on(gen.parentGenerationId),
   ]
 );
 
@@ -192,6 +196,8 @@ export const generationResults = pgTable(
     imageUrl: text("image_url"),
     replicateUrl: text("replicate_url"),
     resolution: text("resolution").default("1K").notNull(),
+    completedAt: timestamp("completed_at", { mode: "date" }),
+    replicateMetrics: jsonb("replicate_metrics"),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
   (result) => [index("gen_results_gen_idx").on(result.generationId)]
@@ -236,6 +242,40 @@ export const apiKeys = pgTable(
   ]
 );
 
+// ─── Webhook Idempotency ────────────────────────────────
+
+export const processedWebhookEvents = pgTable(
+  "processed_webhook_events",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    stripeEventId: text("stripe_event_id").notNull().unique(),
+    eventType: text("event_type").notNull(),
+    processedAt: timestamp("processed_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (event) => [uniqueIndex("webhook_event_stripe_id_idx").on(event.stripeEventId)]
+);
+
+// ─── Admin Audit Log ────────────────────────────────────
+
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    adminUserId: text("admin_user_id").notNull(),
+    adminEmail: text("admin_email").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    details: jsonb("details"),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (log) => [index("audit_log_created_idx").on(log.createdAt)]
+);
+
 // ─── Type Exports ────────────────────────────────────────
 
 export type User = typeof users.$inferSelect;
@@ -246,3 +286,5 @@ export type Generation = typeof generations.$inferSelect;
 export type GenerationResult = typeof generationResults.$inferSelect;
 export type UserSettings = typeof userSettings.$inferSelect;
 export type ApiKey = typeof apiKeys.$inferSelect;
+export type ProcessedWebhookEvent = typeof processedWebhookEvents.$inferSelect;
+export type AdminAuditLog = typeof adminAuditLog.$inferSelect;

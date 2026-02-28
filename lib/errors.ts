@@ -24,25 +24,25 @@ export function apiError(
 /** Client-side friendly messages for each error code. */
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.RATE_LIMITED]:
-    "Too many requests — please wait a moment and try again.",
+    "Whoa, slow down! Too many requests. Wait a sec and try again.",
   [ErrorCode.VALIDATION_ERROR]:
-    "Invalid input — please check your settings.",
+    "Hmm, something's off with the input. Double-check your settings.",
   [ErrorCode.MODEL_TIMEOUT]:
-    "The AI model timed out — try again or reduce batch size.",
+    "The AI took too long. Try again or use a smaller batch size.",
   [ErrorCode.MODEL_ERROR]:
-    "The AI model encountered an error — please try again.",
+    "The AI hit a snag. Give it another shot!",
   [ErrorCode.BG_REMOVAL_FAILED]:
-    "Background removal failed — the original image was kept.",
+    "Background removal didn't work. The original image was kept.",
   [ErrorCode.APP_NOT_FOUND]:
-    "App not found — check the App Store URL and try again.",
+    "Couldn't find that app. Check the App Store URL and try again.",
   [ErrorCode.INTERNAL_ERROR]:
-    "Something went wrong — please try again.",
+    "Oops, something went wrong. Please try again.",
   [ErrorCode.UNAUTHORIZED]:
-    "You must be signed in to perform this action.",
+    "You need to sign in first.",
   [ErrorCode.INSUFFICIENT_CREDITS]:
-    "Not enough credits — upgrade your plan or purchase a top-up.",
+    "You're out of credits! Upgrade your plan or grab a top-up.",
   [ErrorCode.FORBIDDEN]:
-    "You don't have permission to perform this action.",
+    "You don't have permission for that.",
 };
 
 /** Parse an API error response and return a user-friendly message. */

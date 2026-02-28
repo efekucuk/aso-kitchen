@@ -20,6 +20,14 @@ function ErrorContent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="w-full max-w-sm space-y-6 px-4 text-center">
+        <img
+          src="/asokitchen-icon.png"
+          alt="ASO Kitchen"
+          width={48}
+          height={48}
+          className="mx-auto rounded-xl"
+        />
+
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Authentication Error

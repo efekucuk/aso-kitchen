@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
-import { getOrCreateCustomer, createCheckoutSession, createTopupCheckoutSession } from "@/lib/stripe";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
+import { getOrCreateCustomer, createCheckoutSession, createTopupCheckoutSession, type TopupTier } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -11,6 +12,11 @@ export async function POST(request: NextRequest) {
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
 
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -18,10 +24,11 @@ export async function POST(request: NextRequest) {
     return apiError(ErrorCode.VALIDATION_ERROR, "Invalid JSON body.", 400);
   }
 
-  const { type, plan, interval } = body as {
+  const { type, plan, interval, tier } = body as {
     type: "subscription" | "topup";
     plan?: "pro" | "studio";
     interval?: "monthly" | "yearly";
+    tier?: TopupTier;
   };
 
   // Get user details for Stripe
@@ -45,7 +52,9 @@ export async function POST(request: NextRequest) {
     let url: string;
 
     if (type === "topup") {
-      url = await createTopupCheckoutSession(customerId, userId, returnUrl);
+      const validTiers: TopupTier[] = ["topup_25", "topup_60", "topup_150"];
+      const topupTier = tier && validTiers.includes(tier) ? tier : "topup_25";
+      url = await createTopupCheckoutSession(customerId, userId, returnUrl, topupTier);
     } else {
       if (!plan || !interval) {
         return apiError(

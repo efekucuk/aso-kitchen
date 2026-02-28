@@ -127,8 +127,12 @@ function parseCreateFromText(
 
 /**
  * Check if the current state represents a refinement (results exist, no new image, text entered).
+ * Also considers tree state — if there's a tree with succeeded results, that counts.
  */
 export function isRefinement(state: WorkspaceState): boolean {
   const hasResults = state.results.some((r) => r.status === "succeeded" && r.imageUrl);
-  return !state.attachedImage && hasResults && state.inputText.trim().length > 0;
+  const hasTreeResults = state.tree.some((n) =>
+    n.results.some((r) => r.status === "succeeded" && r.imageUrl)
+  );
+  return !state.attachedImage && (hasResults || hasTreeResults) && state.inputText.trim().length > 0;
 }

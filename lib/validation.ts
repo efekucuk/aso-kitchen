@@ -5,11 +5,19 @@ export const MAX_PROMPT_LENGTH = 2000;
 export const VALID_MODES = ["remix", "liveops", "create"] as const;
 export const VALID_RESOLUTIONS = ["1K", "2K", "4K"] as const;
 export const VALID_THEMES = [
-  "holiday",
   "halloween",
-  "valentines",
-  "summer",
+  "holiday",
   "newyear",
+  "valentines",
+  "stpatricks",
+  "easter",
+  "summer",
+  "backtoschool",
+  "thanksgiving",
+  "worldcup",
+  "lunar",
+  "blackfriday",
+  "anniversary",
 ] as const;
 
 type ValidationResult =

@@ -1,6 +1,7 @@
 "use client";
 
-import { Blend, Palette, Sparkles, Trash2, Star } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Blend, Palette, Sparkles, Trash2, Pin, Pencil } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,29 +30,64 @@ function timeAgo(ts: number): string {
 interface SidebarHistoryItemProps {
   item: HistoryItem;
   active: boolean;
+  disabled?: boolean;
   onClick: () => void;
   onDelete: () => void;
-  onToggleFavorite: () => void;
+  onTogglePin: () => void;
+  onRename: (label: string) => void;
 }
 
 export function SidebarHistoryItem({
   item,
   active,
+  disabled,
   onClick,
   onDelete,
-  onToggleFavorite,
+  onTogglePin,
+  onRename,
 }: SidebarHistoryItemProps) {
+  const [editing, setEditing] = useState(false);
+  const [editValue, setEditValue] = useState(item.label);
+  const inputRef = useRef<HTMLInputElement>(null);
+
   const thumbnail =
     item.results[0]?.thumbnailDataUrl || item.results[0]?.imageUrl;
+
+  const startEditing = useCallback(() => {
+    setEditValue(item.label);
+    setEditing(true);
+  }, [item.label]);
+
+  const commitEdit = useCallback(() => {
+    setEditing(false);
+    const trimmed = editValue.trim();
+    if (trimmed && trimmed !== item.label) {
+      onRename(trimmed);
+    }
+  }, [editValue, item.label, onRename]);
+
+  const cancelEdit = useCallback(() => {
+    setEditing(false);
+    setEditValue(item.label);
+  }, [item.label]);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
 
   return (
     <DropdownMenu>
       <div
-        onClick={onClick}
-        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 cursor-pointer transition-colors ${
-          active
-            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+        onClick={disabled ? undefined : onClick}
+        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors ${
+          disabled
+            ? "cursor-not-allowed opacity-50"
+            : active
+              ? "bg-sidebar-accent text-sidebar-accent-foreground cursor-pointer"
+              : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground cursor-pointer"
         }`}
       >
         {/* Thumbnail */}
@@ -67,9 +103,32 @@ export function SidebarHistoryItem({
 
         {/* Label + meta */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate leading-tight">
-            {item.label}
-          </p>
+          {editing ? (
+            <input
+              ref={inputRef}
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+              onBlur={commitEdit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitEdit();
+                if (e.key === "Escape") cancelEdit();
+                e.stopPropagation();
+              }}
+              onClick={(e) => e.stopPropagation()}
+              maxLength={60}
+              className="w-full text-sm font-medium leading-tight bg-transparent border-b border-primary outline-none px-0 py-0"
+            />
+          ) : (
+            <p
+              className="text-sm font-medium truncate leading-tight"
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                startEditing();
+              }}
+            >
+              {item.label}
+            </p>
+          )}
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className="text-muted-foreground">
               {MODE_ICONS[item.mode]}
@@ -77,8 +136,8 @@ export function SidebarHistoryItem({
             <span className="text-xs text-muted-foreground">
               {timeAgo(item.createdAt)}
             </span>
-            {item.favorite && (
-              <Star className="h-3 w-3 text-foreground fill-foreground" />
+            {item.pinned && (
+              <Pin className="h-3 w-3 text-foreground fill-foreground" />
             )}
           </div>
         </div>
@@ -105,12 +164,22 @@ export function SidebarHistoryItem({
         <DropdownMenuItem
           onClick={(e) => {
             e.stopPropagation();
-            onToggleFavorite();
+            onTogglePin();
           }}
           className="text-sm"
         >
-          <Star className="h-3.5 w-3.5 mr-2" />
-          {item.favorite ? "Unfavorite" : "Favorite"}
+          <Pin className="h-3.5 w-3.5 mr-2" />
+          {item.pinned ? "Unpin" : "Pin"}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            startEditing();
+          }}
+          className="text-sm"
+        >
+          <Pencil className="h-3.5 w-3.5 mr-2" />
+          Rename
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={(e) => {

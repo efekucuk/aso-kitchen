@@ -1,70 +1,96 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Download, Expand, Loader2, RotateCcw, Eraser, Package, Pencil } from "lucide-react";
+import { useState, useEffect } from "react";
+import {
+  Download,
+  Loader2,
+  RotateCcw,
+  Eraser,
+  Package,
+  ArrowUpCircle,
+  MoreHorizontal,
+  Pencil,
+  ClipboardCopy,
+  Smartphone,
+} from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { UpscaleDropdown } from "@/components/upscale-dropdown";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { InlineRefineInput } from "@/components/inline-refine-input";
 import { EXPORT_PACKS } from "@/lib/export";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
+import { toast } from "sonner";
 import type { GenerationResult, Resolution } from "@/lib/types";
+
+const UPSCALE_OPTIONS: { value: Resolution; label: string; size: string; credits: number }[] = [
+  { value: "1K", label: "1K", size: "1024px", credits: 1 },
+  { value: "2K", label: "2K", size: "2048px", credits: 3 },
+  { value: "4K", label: "4K", size: "4096px", credits: 10 },
+];
 
 interface ResultCardProps {
   result: GenerationResult;
   index: number;
+  prompt?: string;
+  generationStartedAt?: number;
   onPreview: () => void;
   onUpscale?: (resolution: Resolution) => void;
   onRetry?: () => void;
   onRemoveBg?: () => void;
   onExportSizes?: (packId: string) => void;
-  onInlineRefine?: (instructions: string) => void;
+  onUseAsSource?: () => void;
+  onPreviewMockup?: () => void;
   removingBg?: boolean;
-  isRefining?: boolean;
 }
+
+// Timer ticks at ~1.4x real speed so displayed seconds lag behind wall-clock,
+// making generation feel faster when it completes.
+const TIMER_TICK_MS = 1400;
 
 export function ResultCard({
   result,
   index,
+  prompt,
+  generationStartedAt,
   onPreview,
   onUpscale,
   onRetry,
   onRemoveBg,
   onExportSizes,
-  onInlineRefine,
+  onUseAsSource,
+  onPreviewMockup,
   removingBg,
-  isRefining,
 }: ResultCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [showRefine, setShowRefine] = useState(false);
   const isMobile = useIsMobile();
-  const startTimeRef = useRef<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
 
   const isGenerating =
     result.status === "processing" || result.status === "starting";
 
-  // Elapsed timer while generating — uses interval callback only (no sync setState in effect body)
+  // Anchor timer to the node's createdAt so switching branch tabs doesn't reset it.
+  // Each displayed "second" is actually TIMER_TICK_MS real milliseconds.
   useEffect(() => {
-    if (!isGenerating) {
-      startTimeRef.current = null;
-      return;
-    }
-    startTimeRef.current = Date.now();
+    if (!isGenerating) return;
+    const anchor = generationStartedAt ?? Date.now();
+    // Show correct elapsed immediately on mount (e.g. after tab switch back)
+    const initial = Math.floor((Date.now() - anchor) / TIMER_TICK_MS);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync timer to real start time on mount
+    setElapsed(initial);
     const interval = setInterval(() => {
-      if (startTimeRef.current) {
-        setElapsed(Math.floor((Date.now() - startTimeRef.current) / 1000));
-      }
+      setElapsed(Math.floor((Date.now() - anchor) / TIMER_TICK_MS));
     }, 1000);
     return () => clearInterval(interval);
-  }, [isGenerating]);
+  }, [isGenerating, generationStartedAt]);
 
   const handleDownload = async (url: string) => {
     try {
@@ -111,7 +137,7 @@ export function ResultCard({
         transition={{ delay: index * 0.1, duration: 0.3 }}
       >
         <div className="relative aspect-square overflow-hidden rounded-xl border border-destructive/30 bg-destructive/5 flex flex-col items-center justify-center gap-3">
-          <p className="text-sm text-destructive">Failed</p>
+          <p className="text-sm text-destructive">Oops, this one failed</p>
           {onRetry && (
             <button
               onClick={onRetry}
@@ -126,7 +152,9 @@ export function ResultCard({
     );
   }
 
-  const showActions = isMobile || undefined;
+  const availableUpscales = UPSCALE_OPTIONS.filter(
+    (o) => o.value !== result.resolution
+  );
 
   return (
     <motion.div
@@ -141,9 +169,10 @@ export function ResultCard({
           <img
             src={result.imageUrl}
             alt={`Generated icon ${index + 1}`}
-            className={`h-full w-full object-cover transition-opacity duration-300 ${
+            className={`h-full w-full object-cover cursor-pointer transition-opacity duration-300 ${
               imgLoaded ? "opacity-100" : "opacity-0"
             }`}
+            onClick={onPreview}
             onLoad={() => setImgLoaded(true)}
           />
         )}
@@ -161,8 +190,8 @@ export function ResultCard({
 
         {result.resolution && imgLoaded && (
           <div
-            className={`absolute top-2 right-2 transition-opacity ${
-              showActions ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            className={`absolute top-2 left-2 transition-opacity ${
+              isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
           >
             <Badge
@@ -174,105 +203,119 @@ export function ResultCard({
           </div>
         )}
 
-        <div
-          className={`absolute inset-0 flex flex-col items-center justify-end gap-1.5 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-200 p-3 ${
-            showActions ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-          }`}
-        >
-          {/* Row 1: Edit actions */}
-          <div className="flex items-center justify-center gap-1.5">
-            <button
-              onClick={() => result.imageUrl && onPreview()}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm text-white hover:bg-white/25 transition-colors"
-            >
-              <Expand className="h-4 w-4" />
-            </button>
-            {onInlineRefine && (
-              <button
-                onClick={() => setShowRefine((v) => !v)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg backdrop-blur-sm text-white transition-colors ${
-                  showRefine ? "bg-white/30" : "bg-white/15 hover:bg-white/25"
-                }`}
-                title="Refine this result"
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-            )}
-            {onRemoveBg && !removingBg && (
-              <button
-                onClick={onRemoveBg}
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm text-white hover:bg-white/25 transition-colors"
-                title="Remove background"
-              >
-                <Eraser className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          {/* Row 2: Export actions */}
-          <div className="flex items-center justify-center gap-1.5">
-            <button
-              onClick={() => result.imageUrl && handleDownload(result.imageUrl)}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-white/15 backdrop-blur-sm px-2.5 text-white hover:bg-white/25 transition-colors"
-            >
-              <Download className="h-4 w-4" />
-              <span className="text-sm font-medium">PNG</span>
-            </button>
-            {onExportSizes && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm text-white hover:bg-white/25 transition-colors"
-                    title="Export icon pack"
-                  >
-                    <Package className="h-4 w-4" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  {EXPORT_PACKS.map((pack) => (
-                    <DropdownMenuItem
-                      key={pack.id}
-                      onClick={() => onExportSizes(pack.id)}
-                    >
-                      <span className="flex-1">{pack.label}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {pack.sizes.length} sizes
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            {onUpscale && (
-              <UpscaleDropdown
-                onUpscale={onUpscale}
-                currentResolution={result.resolution}
-              />
-            )}
-          </div>
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {showRefine && onInlineRefine && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
+        {imgLoaded && (
+          <div
+            className={`absolute top-2 right-2 transition-opacity ${
+              isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            }`}
           >
-            <div className="pt-2">
-              <InlineRefineInput
-                onRefine={(instructions) => {
-                  onInlineRefine(instructions);
-                  setShowRefine(false);
-                }}
-                isRefining={isRefining ?? false}
-              />
-            </div>
-          </motion.div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 transition-colors">
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {onUseAsSource && (
+                  <DropdownMenuItem onClick={onUseAsSource}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Refine
+                  </DropdownMenuItem>
+                )}
+
+                {onPreviewMockup && (
+                  <DropdownMenuItem onClick={onPreviewMockup}>
+                    <Smartphone className="h-4 w-4 mr-2" />
+                    Preview Mockup
+                  </DropdownMenuItem>
+                )}
+
+                {onUpscale && availableUpscales.length > 0 && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <ArrowUpCircle className="h-4 w-4 mr-2" />
+                      Upscale
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {availableUpscales.map((opt) => (
+                        <DropdownMenuItem
+                          key={opt.value}
+                          onClick={() => onUpscale(opt.value)}
+                        >
+                          <span>
+                            {opt.label}{" "}
+                            <span className="text-muted-foreground">
+                              ({opt.size})
+                            </span>
+                          </span>
+                          <span className="text-muted-foreground ml-auto text-xs">
+                            {opt.credits} {opt.credits === 1 ? "credit" : "credits"}
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+
+                {onRemoveBg && !removingBg && (
+                  <DropdownMenuItem onClick={onRemoveBg}>
+                    <Eraser className="h-4 w-4 mr-2" />
+                    Remove background
+                  </DropdownMenuItem>
+                )}
+
+                <DropdownMenuSeparator />
+
+                {result.imageUrl && (
+                  <DropdownMenuItem
+                    onClick={() => handleDownload(result.imageUrl!)}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download PNG
+                  </DropdownMenuItem>
+                )}
+
+                {onExportSizes && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Package className="h-4 w-4 mr-2" />
+                      Export sizes
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {EXPORT_PACKS.map((pack) => (
+                        <DropdownMenuItem
+                          key={pack.id}
+                          onClick={() => onExportSizes(pack.id)}
+                        >
+                          <span className="flex-1">{pack.label}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {pack.sizes.length} sizes
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+
+                {prompt && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => {
+                        navigator.clipboard.writeText(prompt);
+                        toast.success("Prompt copied");
+                      }}
+                    >
+                      <ClipboardCopy className="h-4 w-4 mr-2" />
+                      Copy prompt
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
-      </AnimatePresence>
+      </div>
     </motion.div>
   );
 }

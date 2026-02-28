@@ -1,5 +1,13 @@
 import JSZip from "jszip";
 
+function proxyUrl(src: string): string {
+  const isCrossOrigin =
+    src.startsWith("http") && !src.startsWith(window.location.origin);
+  return isCrossOrigin
+    ? `/api/proxy-image?url=${encodeURIComponent(src)}`
+    : src;
+}
+
 export interface ExportPack {
   id: string;
   label: string;
@@ -82,7 +90,7 @@ export async function downloadAllAsZip(
   await Promise.all(
     images.map(async ({ imageUrl, index }) => {
       try {
-        const response = await fetch(imageUrl);
+        const response = await fetch(proxyUrl(imageUrl));
         const blob = await response.blob();
         zip.file(`aso-kitchen-${index + 1}.png`, blob);
       } catch {
@@ -140,12 +148,76 @@ export async function exportAllSizes(
   URL.revokeObjectURL(url);
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+/**
+ * Download a single image as a file
+ */
+export async function downloadSingleImage(
+  url: string,
+  filename?: string
+): Promise<void> {
+  const response = await fetch(proxyUrl(url));
+  const blob = await response.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename || `aso-kitchen-${Date.now()}.png`;
+  a.click();
+  URL.revokeObjectURL(blobUrl);
+}
+
+/**
+ * Copy an image to the clipboard
+ */
+export async function copyImageToClipboard(url: string): Promise<void> {
+  const response = await fetch(proxyUrl(url));
+  const blob = await response.blob();
+  // Convert to PNG if needed for clipboard compatibility
+  const pngBlob =
+    blob.type === "image/png"
+      ? blob
+      : await new Promise<Blob>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              reject(new Error("No canvas context"));
+              return;
+            }
+            ctx.drawImage(img, 0, 0);
+            canvas.toBlob(
+              (b) => (b ? resolve(b) : reject(new Error("toBlob failed"))),
+              "image/png"
+            );
+          };
+          img.onerror = () => reject(new Error("Image load failed"));
+          img.src = URL.createObjectURL(blob);
+        });
+
+  await navigator.clipboard.write([
+    new ClipboardItem({ "image/png": pngBlob }),
+  ]);
+}
+
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const response = await fetch(proxyUrl(src));
+  if (!response.ok) throw new Error("Failed to fetch image");
+  const blob = await response.blob();
+  const blobUrl = URL.createObjectURL(blob);
+
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Failed to load image"));
-    img.src = src;
+    img.onload = () => {
+      URL.revokeObjectURL(blobUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      reject(new Error("Failed to load image"));
+    };
+    img.src = blobUrl;
   });
 }

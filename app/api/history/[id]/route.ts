@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { apiError, ErrorCode } from "@/lib/errors";
+import { deleteImage, getPresignedUrls, extractR2Key } from "@/lib/r2";
 
 export async function GET(
   _request: NextRequest,
@@ -12,6 +14,11 @@ export async function GET(
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
   const { id } = await params;
 
   const generation = await db.query.generations.findFirst({
@@ -26,11 +33,19 @@ export async function GET(
     where: eq(generationResults.generationId, id),
   });
 
+  // Sign R2 keys before returning
+  const imageKeys = results.filter((r) => r.imageUrl).map((r) => r.imageUrl!);
+  const signedUrls = imageKeys.length > 0
+    ? await getPresignedUrls(imageKeys)
+    : new Map<string, string>();
+
   return NextResponse.json({
     ...generation,
+    parentGenerationId: generation.parentGenerationId,
+    parentResultIndex: generation.parentResultIndex,
     results: results.map((r) => ({
       id: r.id,
-      imageUrl: r.imageUrl,
+      imageUrl: r.imageUrl ? (signedUrls.get(r.imageUrl) || r.imageUrl) : r.imageUrl,
       resolution: r.resolution,
       status: r.status,
     })),
@@ -44,6 +59,11 @@ export async function PATCH(
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl2 = await checkGeneralRateLimit(userId);
+  if (!rl2.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
   const { id } = await params;
 
   let body: unknown;
@@ -83,16 +103,41 @@ export async function DELETE(
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl3 = await checkGeneralRateLimit(userId);
+  if (!rl3.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
   const { id } = await params;
 
-  const result = await db
-    .delete(generations)
-    .where(and(eq(generations.id, id), eq(generations.userId, userId)))
-    .returning();
+  // Verify ownership
+  const generation = await db.query.generations.findFirst({
+    where: and(eq(generations.id, id), eq(generations.userId, userId)),
+  });
 
-  if (result.length === 0) {
+  if (!generation) {
     return apiError(ErrorCode.VALIDATION_ERROR, "Not found.", 404);
   }
+
+  // Fetch result image URLs before deleting
+  const results = await db.query.generationResults.findMany({
+    where: eq(generationResults.generationId, id),
+  });
+
+  // Delete images from R2 (best-effort, don't block on failures)
+  await Promise.allSettled(
+    results
+      .filter((r) => r.imageUrl)
+      .map((r) => {
+        const key = extractR2Key(r.imageUrl!);
+        return key ? deleteImage(key) : Promise.resolve();
+      })
+  );
+
+  // Delete from DB (cascade deletes generation_results)
+  await db
+    .delete(generations)
+    .where(and(eq(generations.id, id), eq(generations.userId, userId)));
 
   return NextResponse.json({ deleted: true });
 }

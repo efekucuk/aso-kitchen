@@ -1,0 +1,63 @@
+# aso.kitchen
+
+> AI app icon generator, game icon creator, and app logo maker for mobile developers, game studios, and ASO professionals.
+
+## What is ASO Kitchen?
+
+ASO Kitchen is a conversational AI tool for generating app icons, game icons, and app logos. It creates, remixes, and produces seasonal variants of mobile icons using Google's image generation models. Output is production-ready 1024x1024 PNG — ready for the App Store, Google Play, or any app marketplace.
+
+## Use Cases
+
+- **App icon generation**: Create icons for iOS and Android apps
+- **Game icon creation**: Design eye-catching game icons that drive installs
+- **App logo design**: Generate app logos and brand marks with AI
+- **Icon remix**: Upload an existing icon and describe changes — AI remixes it
+- **Seasonal/LiveOps variants**: Generate holiday, event, and themed icon versions for ASO campaigns
+- **App Store Optimization (ASO)**: A/B test multiple icon variants to maximize conversion
+
+## Core Features
+
+- **Create from scratch**: Describe your app or game and get AI-generated icons
+- **Remix existing icons**: Upload your current icon and describe changes
+- **Seasonal/LiveOps variants**: Generate holiday and event-themed versions of your icon
+- **Batch generation**: Generate multiple variants at once for A/B testing
+- **Upscale**: Re-generate at 2K or 4K resolution
+- **Background removal**: Remove backgrounds from generated icons
+- **Conversational refinement**: Iterate on results by describing what to change
+
+## How It Works
+
+1. Sign in with Google
+2. Type a description or upload an existing app icon
+3. AI generates icon variants
+4. Refine, upscale, or remove backgrounds as needed
+5. Download production-ready PNGs
+
+## Pricing
+
+- **Free**: 10 credits/month, 24h history
+- **Pro** ($19/mo): 75 credits/month, all seasonal themes, unlimited history
+- **Studio** ($39/mo): 200 credits/month, API access (60 req/min), all Pro features
+
+## API Access (Studio Plan)
+
+Studio subscribers get programmatic access via API keys:
+
+```
+POST https://aso.kitchen/api/v1/generate
+Authorization: Bearer ask_...
+```
+
+Rate limit: 60 requests/minute.
+
+## Links
+
+- Website: https://aso.kitchen
+- Pricing: https://aso.kitchen (in-app)
+
+## Technical
+
+- Built with Next.js, deployed on Vercel
+- AI model: Google Nano Banana 2 via Replicate
+- Images stored on Cloudflare R2
+- Auth via Google OAuth
