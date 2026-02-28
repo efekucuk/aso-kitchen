@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
       return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
     }
   } else {
-    // For non-R2 URLs (e.g. Replicate CDN), verify it exists in user's generation results
+    // Client may send a presigned URL while DB stores the raw key.
+    // Try exact match first, then fall back to matching by raw key in DB.
     const ownerCheck = await db
       .select({ id: generationResults.id })
       .from(generationResults)
@@ -84,7 +85,47 @@ export async function POST(request: NextRequest) {
       .limit(1);
 
     if (ownerCheck.length === 0) {
-      return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+      // Try extracting the key from the URL path (strip query params, bucket prefix)
+      let keyFromUrl: string | null = null;
+      try {
+        const parsed = new URL(imageUrl);
+        const bucket = process.env.R2_BUCKET_NAME || "aso-kitchen";
+        const prefix = `/${bucket}/`;
+        if (parsed.pathname.startsWith(prefix)) {
+          keyFromUrl = parsed.pathname.slice(prefix.length);
+        } else if (parsed.pathname.includes("/generations/")) {
+          keyFromUrl = parsed.pathname.slice(parsed.pathname.indexOf("generations/"));
+        }
+      } catch {
+        // Not a valid URL
+      }
+
+      if (!keyFromUrl) {
+        return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+      }
+
+      // Verify the extracted key belongs to this user
+      const keyParts = keyFromUrl.split("/");
+      if (keyParts[0] !== "generations" || keyParts[1] !== userId) {
+        return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+      }
+
+      // Verify it actually exists in DB
+      const keyCheck = await db
+        .select({ id: generationResults.id })
+        .from(generationResults)
+        .innerJoin(generations, eq(generationResults.generationId, generations.id))
+        .where(
+          and(
+            eq(generations.userId, userId),
+            eq(generationResults.imageUrl, keyFromUrl)
+          )
+        )
+        .limit(1);
+
+      if (keyCheck.length === 0) {
+        return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+      }
     }
   }
 

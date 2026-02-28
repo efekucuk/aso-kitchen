@@ -46,8 +46,7 @@ export function extractR2Key(value: string): string | null {
   }
 
   // Presigned URL from R2 endpoint: https://<account>.r2.cloudflarestorage.com/<bucket>/generations/...
-  const r2Endpoint = process.env.R2_ENDPOINT || "";
-  if (r2Endpoint && value.includes(".r2.cloudflarestorage.com")) {
+  if (value.includes(".r2.cloudflarestorage.com") || value.includes(".r2.dev")) {
     try {
       const parsed = new URL(value);
       // pathname: /<bucket>/generations/userId/genId/0.png
@@ -56,9 +55,25 @@ export function extractR2Key(value: string): string | null {
       if (path.startsWith(bucketPrefix)) {
         return path.slice(bucketPrefix.length);
       }
+      // Fallback: find "generations/" in the path
+      const genIdx = path.indexOf("generations/");
+      if (genIdx !== -1) {
+        return path.slice(genIdx);
+      }
     } catch {
       // Not a valid URL
     }
+  }
+
+  // Last resort: any URL containing /generations/ path
+  try {
+    const parsed = new URL(value);
+    const genIdx = parsed.pathname.indexOf("generations/");
+    if (genIdx !== -1) {
+      return parsed.pathname.slice(genIdx);
+    }
+  } catch {
+    // Not a valid URL
   }
 
   return null;
