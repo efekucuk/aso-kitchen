@@ -64,9 +64,13 @@ export function extractR2Key(value: string): string | null {
   return null;
 }
 
+// In-memory cache for presigned URLs to avoid re-signing the same keys
+const presignedUrlCache = new Map<string, { url: string; expiry: number }>();
+
 /**
  * Generate a presigned GET URL for an R2 object.
  * Accepts either a raw key or a legacy public URL.
+ * Results are cached in memory to avoid redundant signing on repeated loads.
  */
 export async function getPresignedUrl(
   keyOrUrl: string,
@@ -75,12 +79,26 @@ export async function getPresignedUrl(
   const key = extractR2Key(keyOrUrl);
   if (!key) return keyOrUrl; // Not an R2 URL, return as-is (e.g. Replicate CDN)
 
+  // Check cache — use 5-minute buffer before actual expiry
+  const cached = presignedUrlCache.get(key);
+  if (cached && cached.expiry > Date.now()) {
+    return cached.url;
+  }
+
   const command = new GetObjectCommand({
     Bucket: BUCKET,
     Key: key,
   });
 
-  return getSignedUrl(s3, command, { expiresIn });
+  const signedUrl = await getSignedUrl(s3, command, { expiresIn });
+
+  // Cache with expiry = expiresIn minus 5-minute buffer
+  presignedUrlCache.set(key, {
+    url: signedUrl,
+    expiry: Date.now() + (expiresIn - 300) * 1000,
+  });
+
+  return signedUrl;
 }
 
 /**

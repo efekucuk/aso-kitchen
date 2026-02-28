@@ -5,6 +5,8 @@ const redis = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 });
 
+let killSwitchCache: { data: { globalDisabled: boolean; freeDisabled: boolean; maintenance: boolean }; expiry: number } | null = null;
+
 const KILL_SWITCH_KEYS = [
   "global_generation_disabled",
   "free_generation_disabled",
@@ -44,31 +46,45 @@ export async function setKillSwitch(
 export async function isGenerationBlocked(
   plan: string
 ): Promise<{ blocked: boolean; reason?: string }> {
-  try {
-    const [globalDisabled, freeDisabled, maintenance] = await Promise.all([
-      redis.get("killswitch:global_generation_disabled"),
-      redis.get("killswitch:free_generation_disabled"),
-      redis.get("killswitch:maintenance_mode"),
-    ]);
+  let switches: { globalDisabled: boolean; freeDisabled: boolean; maintenance: boolean };
 
-    if (maintenance === "true" || maintenance === true) {
-      return { blocked: true, reason: "The service is temporarily under maintenance. Please try again later." };
+  if (killSwitchCache && Date.now() < killSwitchCache.expiry) {
+    switches = killSwitchCache.data;
+  } else {
+    try {
+      const [globalRaw, freeRaw, maintenanceRaw] = await Promise.all([
+        redis.get("killswitch:global_generation_disabled"),
+        redis.get("killswitch:free_generation_disabled"),
+        redis.get("killswitch:maintenance_mode"),
+      ]);
+
+      switches = {
+        globalDisabled: globalRaw === "true" || globalRaw === true,
+        freeDisabled: freeRaw === "true" || freeRaw === true,
+        maintenance: maintenanceRaw === "true" || maintenanceRaw === true,
+      };
+
+      killSwitchCache = { data: switches, expiry: Date.now() + 30_000 };
+    } catch (error) {
+      console.error("Kill switch check failed:", error);
+      // Fail-open: don't block generation if Redis is down
+      return { blocked: false };
     }
-
-    if (globalDisabled === "true" || globalDisabled === true) {
-      return { blocked: true, reason: "Generation is temporarily disabled. Please try again later." };
-    }
-
-    if ((freeDisabled === "true" || freeDisabled === true) && plan === "free") {
-      return { blocked: true, reason: "Generation is temporarily unavailable for free accounts. Please try again later or upgrade your plan." };
-    }
-
-    return { blocked: false };
-  } catch (error) {
-    console.error("Kill switch check failed:", error);
-    // Fail-open: don't block generation if Redis is down
-    return { blocked: false };
   }
+
+  if (switches.maintenance) {
+    return { blocked: true, reason: "The service is temporarily under maintenance. Please try again later." };
+  }
+
+  if (switches.globalDisabled) {
+    return { blocked: true, reason: "Generation is temporarily disabled. Please try again later." };
+  }
+
+  if (switches.freeDisabled && plan === "free") {
+    return { blocked: true, reason: "Generation is temporarily unavailable for free accounts. Please try again later or upgrade your plan." };
+  }
+
+  return { blocked: false };
 }
 
 export const KILL_SWITCH_LABELS: Record<KillSwitchKey, { label: string; description: string }> = {

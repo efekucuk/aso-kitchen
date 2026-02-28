@@ -100,24 +100,28 @@ export const verificationTokens = pgTable(
 
 // ─── Subscriptions ───────────────────────────────────────
 
-export const subscriptions = pgTable("subscriptions", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" })
-    .unique(),
-  plan: planEnum("plan").notNull(),
-  billingInterval: billingIntervalEnum("billing_interval").notNull(),
-  status: subscriptionStatusEnum("status").default("active").notNull(),
-  stripeCustomerId: text("stripe_customer_id"),
-  stripeSubscriptionId: text("stripe_subscription_id").unique(),
-  currentPeriodStart: timestamp("current_period_start", { mode: "date" }),
-  currentPeriodEnd: timestamp("current_period_end", { mode: "date" }),
-  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
-});
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" })
+      .unique(),
+    plan: planEnum("plan").notNull(),
+    billingInterval: billingIntervalEnum("billing_interval").notNull(),
+    status: subscriptionStatusEnum("status").default("active").notNull(),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id").unique(),
+    currentPeriodStart: timestamp("current_period_start", { mode: "date" }),
+    currentPeriodEnd: timestamp("current_period_end", { mode: "date" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (sub) => [index("sub_stripe_id_idx").on(sub.stripeSubscriptionId)]
+);
 
 // ─── Credits ─────────────────────────────────────────────
 
@@ -150,7 +154,10 @@ export const creditTransactions = pgTable(
     description: text("description"),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
-  (tx) => [index("credit_tx_user_idx").on(tx.userId)]
+  (tx) => [
+    index("credit_tx_user_idx").on(tx.userId),
+    index("credit_tx_user_created_idx").on(tx.userId, tx.createdAt),
+  ]
 );
 
 // ─── Generations ─────────────────────────────────────────
@@ -179,6 +186,7 @@ export const generations = pgTable(
     index("generations_user_idx").on(gen.userId),
     index("generations_created_idx").on(gen.createdAt),
     index("generations_parent_idx").on(gen.parentGenerationId),
+    index("gen_user_created_idx").on(gen.userId, gen.createdAt),
   ]
 );
 
@@ -200,7 +208,12 @@ export const generationResults = pgTable(
     replicateMetrics: jsonb("replicate_metrics"),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
-  (result) => [index("gen_results_gen_idx").on(result.generationId)]
+  (result) => [
+    index("gen_results_gen_idx").on(result.generationId),
+    index("gen_results_status_completed_idx").on(result.status, result.completedAt),
+    index("gen_results_prediction_idx").on(result.predictionId),
+    index("gen_results_image_url_idx").on(result.imageUrl),
+  ]
 );
 
 // ─── User Settings ───────────────────────────────────────
@@ -254,7 +267,7 @@ export const processedWebhookEvents = pgTable(
     eventType: text("event_type").notNull(),
     processedAt: timestamp("processed_at", { mode: "date" }).defaultNow().notNull(),
   },
-  (event) => [uniqueIndex("webhook_event_stripe_id_idx").on(event.stripeEventId)]
+  () => []
 );
 
 // ─── Admin Audit Log ────────────────────────────────────

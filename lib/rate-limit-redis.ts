@@ -12,37 +12,37 @@ const limiters = {
     redis,
     limiter: Ratelimit.slidingWindow(10, "60 s"),
     prefix: "rl:free",
-    analytics: true,
+    analytics: false,
   }),
   pro: new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(30, "60 s"),
     prefix: "rl:pro",
-    analytics: true,
+    analytics: false,
   }),
   studio: new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(60, "60 s"),
     prefix: "rl:studio",
-    analytics: true,
+    analytics: false,
   }),
   poll: new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(100, "60 s"),
     prefix: "rl:poll",
-    analytics: true,
+    analytics: false,
   }),
   lookup: new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(20, "60 s"),
     prefix: "rl:lookup",
-    analytics: true,
+    analytics: false,
   }),
   general: new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(60, "60 s"),
     prefix: "rl:general",
-    analytics: true,
+    analytics: false,
   }),
 };
 
