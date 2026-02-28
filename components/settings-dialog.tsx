@@ -13,8 +13,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Plus, Trash2, Copy, Loader2 } from "lucide-react";
+import { ExternalLink, Plus, Trash2, Copy, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { signOut } from "next-auth/react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -101,6 +102,11 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
   const [keyToRevoke, setKeyToRevoke] = useState<string | null>(null);
 
+  // Account deletion state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
   const isStudio = (session?.user as Record<string, unknown>)?.plan === "studio";
 
   // Load API keys when dialog opens (Studio only)
@@ -160,6 +166,31 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const handleCopyKey = (value: string) => {
     navigator.clipboard.writeText(value);
     toast.success("Copied to clipboard");
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Deletion failed");
+      }
+      toast.success("Account deleted.");
+      setDeleteDialogOpen(false);
+      onOpenChange(false);
+      await signOut({ callbackUrl: "/" });
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Couldn't delete account. Please try again."
+      );
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -259,6 +290,85 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 ))}
               </div>
             </div>
+
+            {/* Danger Zone */}
+            <div className="space-y-2 rounded-lg border border-destructive/30 p-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+                <label className="text-sm font-medium text-destructive">
+                  Danger Zone
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Permanently delete your account and all associated data.
+              </p>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setDeleteConfirmText("");
+                  setDeleteDialogOpen(true);
+                }}
+              >
+                Delete Account
+              </Button>
+            </div>
+
+            {/* Delete account confirmation */}
+            <AlertDialog
+              open={deleteDialogOpen}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setDeleteDialogOpen(false);
+                  setDeleteConfirmText("");
+                }
+              }}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently delete your account, all generations,
+                    and cancel any active subscription. This action cannot be
+                    undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="space-y-2 py-2">
+                  <p className="text-sm text-muted-foreground">
+                    Type <span className="font-mono font-semibold text-foreground">DELETE</span> to confirm.
+                  </p>
+                  <Input
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder="Type DELETE"
+                    className="font-mono"
+                    autoComplete="off"
+                  />
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={deleting}>
+                    Cancel
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    disabled={deleteConfirmText !== "DELETE" || deleting}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleDeleteAccount();
+                    }}
+                  >
+                    {deleting ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                        Deleting...
+                      </>
+                    ) : (
+                      "Delete Account"
+                    )}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </TabsContent>
 
           {isStudio && (
