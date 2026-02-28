@@ -78,6 +78,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -134,7 +135,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}
+        className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased overflow-hidden h-dvh`}
       >
         <SessionProvider>
           <TooltipProvider delayDuration={300}>{children}</TooltipProvider>

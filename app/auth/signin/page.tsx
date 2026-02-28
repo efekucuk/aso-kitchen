@@ -10,7 +10,7 @@ function SignInContent() {
   const error = searchParams.get("error");
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-black">
+    <div className="relative min-h-dvh overflow-hidden bg-black">
       {/* Animated gradient blobs */}
       <div className="absolute inset-0">
         <div className="absolute -left-[10%] -top-[15%] h-[55%] w-[55%] animate-[blob1_18s_ease-in-out_infinite] rounded-full bg-[#20B870]/40 blur-[100px]" />
@@ -31,7 +31,7 @@ function SignInContent() {
       />
 
       {/* Centered glass card */}
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
+      <div className="relative z-10 flex min-h-dvh items-center justify-center px-4">
         <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] p-8 shadow-2xl backdrop-blur-2xl">
           {/* Inner glow ring */}
           <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/[0.06]" />
@@ -123,7 +123,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-black">
+        <div className="flex min-h-dvh items-center justify-center bg-black">
           <div className="text-sm text-white/40">Loading...</div>
         </div>
       }
