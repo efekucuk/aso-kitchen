@@ -25,7 +25,7 @@ export function TreeSourceCard({ imageUrl, generating, onRefine }: TreeSourceCar
         Original
       </Badge>
       <div className="group relative w-[200px] sm:w-[280px]">
-        <div className="aspect-square overflow-hidden rounded-xl border border-border checkerboard">
+        <div className="aspect-square icon-squircle bg-muted/30">
           <img
             src={imageUrl}
             alt="Source icon"

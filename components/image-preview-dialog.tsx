@@ -50,7 +50,7 @@ export function ImagePreviewDialog({
         </DialogClose>
         {imageUrl && (
           <div className="space-y-3">
-            <div className="relative checkerboard rounded-xl overflow-hidden">
+            <div className="relative icon-squircle">
               <img
                 src={imageUrl}
                 alt="Generated icon preview"

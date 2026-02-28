@@ -72,7 +72,7 @@ export function TreeNodeCard({
           <img
             src={parentThumb}
             alt="Parent"
-            className="h-4 w-4 rounded-[3px] object-cover"
+            className="h-4 w-4 icon-squircle object-cover"
           />
           <span className="text-[10px] text-muted-foreground">source</span>
         </div>
