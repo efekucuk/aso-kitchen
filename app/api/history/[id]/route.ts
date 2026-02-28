@@ -73,11 +73,21 @@ export async function PATCH(
     return apiError(ErrorCode.VALIDATION_ERROR, "Invalid JSON body.", 400);
   }
 
-  const { label, favorite } = body as { label?: string; favorite?: boolean };
+  const { label, favorite } = body as { label?: unknown; favorite?: unknown };
 
   const updates: Record<string, unknown> = {};
-  if (label !== undefined) updates.label = label;
-  if (favorite !== undefined) updates.favorite = favorite;
+  if (label !== undefined) {
+    if (typeof label !== "string" || label.length > 500) {
+      return apiError(ErrorCode.VALIDATION_ERROR, "Label must be a string (max 500 chars).", 400);
+    }
+    updates.label = label;
+  }
+  if (favorite !== undefined) {
+    if (typeof favorite !== "boolean") {
+      return apiError(ErrorCode.VALIDATION_ERROR, "Favorite must be a boolean.", 400);
+    }
+    updates.favorite = favorite;
+  }
 
   if (Object.keys(updates).length === 0) {
     return apiError(ErrorCode.VALIDATION_ERROR, "No fields to update.", 400);

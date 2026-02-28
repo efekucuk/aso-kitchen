@@ -38,6 +38,8 @@ const {
   };
 });
 
+const mockListLineItems = vi.hoisted(() => vi.fn());
+
 vi.mock("stripe", () => ({
   default: class MockStripe {
     constructor() {
@@ -52,10 +54,16 @@ vi.mock("stripe", () => ({
     customers = {
       create: vi.fn(() => ({ id: "cus_test" })),
     };
+    checkout = {
+      sessions: {
+        listLineItems: (...args: any[]) => mockListLineItems(...args),
+      },
+    };
   },
 }));
 
 const mockWebhookFindFirst = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+const mockUsersFindFirst = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/db", () => ({
   db: {
@@ -65,6 +73,9 @@ vi.mock("@/lib/db", () => ({
       },
       processedWebhookEvents: {
         findFirst: mockWebhookFindFirst,
+      },
+      users: {
+        findFirst: mockUsersFindFirst,
       },
     },
     insert: mockDbInsert,
@@ -85,9 +96,19 @@ function makeRequest(body: string, signature: string | null): Request {
   });
 }
 
+// Set test price env vars so priceIdToPlan() can resolve plans
+process.env.STRIPE_PRICE_PRO_MONTHLY = "price_pro_monthly";
+process.env.STRIPE_PRICE_PRO_YEARLY = "price_pro_yearly";
+process.env.STRIPE_PRICE_STUDIO_MONTHLY = "price_studio_monthly";
+process.env.STRIPE_PRICE_STUDIO_YEARLY = "price_studio_yearly";
+
 describe("Stripe webhook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: user exists for webhook handlers that verify user
+    mockUsersFindFirst.mockResolvedValue({ id: "user-1", email: "test@example.com", plan: "free" });
+    // Default: listLineItems returns a valid price
+    mockListLineItems.mockResolvedValue({ data: [{ price: { id: "price_topup_25" } }] });
   });
 
   it("returns 400 when stripe-signature header is missing", async () => {
@@ -116,7 +137,8 @@ describe("Stripe webhook", () => {
       type: "checkout.session.completed",
       data: {
         object: {
-          metadata: { userId: "user-1", plan: "pro", interval: "monthly" },
+          id: "cs_test",
+          metadata: { userId: "user-1" },
           subscription: "sub_test",
           customer: "cus_test",
         },
@@ -127,6 +149,9 @@ describe("Stripe webhook", () => {
       id: "sub_test",
       current_period_start: Math.floor(Date.now() / 1000),
       current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+      items: {
+        data: [{ price: { id: process.env.STRIPE_PRICE_PRO_MONTHLY || "price_pro_monthly", recurring: { interval: "month" } } }],
+      },
     });
 
     const req = makeRequest("{}", "sig_valid");
@@ -145,9 +170,15 @@ describe("Stripe webhook", () => {
       type: "checkout.session.completed",
       data: {
         object: {
-          metadata: { userId: "user-1", type: "topup", credits: "25" },
+          id: "cs_topup_test",
+          metadata: { userId: "user-1", type: "topup" },
         },
       },
+    });
+
+    // Mock listLineItems to return a topup price
+    mockListLineItems.mockResolvedValue({
+      data: [{ price: { id: "price_topup_25" } }],
     });
 
     const req = makeRequest("{}", "sig_valid");
