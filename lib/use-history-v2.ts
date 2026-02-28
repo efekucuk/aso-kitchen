@@ -131,7 +131,11 @@ export function useHistoryV2() {
               createdAt: rootCreatedAt,
               mode: (rootGen.mode || "create") as Mode,
               tool: rootGen.tool || "icons",
-              input: rootGen.input || {},
+              input: {
+                ...(rootGen.input || {}),
+                // DB stores "imageUrl" but HistoryItem expects "sourceImageUrl"
+                sourceImageUrl: rootGen.input?.imageUrl || rootGen.input?.sourceImageUrl,
+              },
               results: latestLeaf.results,
               label: rootGen.label || "",
               pinned: rootGen.favorite || false,
