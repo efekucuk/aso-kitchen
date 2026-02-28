@@ -295,6 +295,8 @@ function ASOKitchenInner() {
     };
 
     dispatch({ type: "TREE_ADD_NODE", payload: newNode });
+    dispatch({ type: "SET_INPUT_TEXT", payload: "" });
+    dispatch({ type: "CLEAR_ATTACHMENT" });
     generatingNodeIdRef.current = nodeId;
 
     // Eagerly persist the tree so it survives a page refresh mid-generation
