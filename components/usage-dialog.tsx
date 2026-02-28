@@ -83,8 +83,8 @@ function PlanCard({
   onUpgrade: () => void;
   loading: boolean;
 }) {
-  const price = yearly ? plan.yearlyPerMonth : plan.monthly;
-  const originalPrice = yearly ? plan.monthly : null;
+  const price = yearly ? plan.yearly : plan.monthly;
+  const period = yearly ? "/yr" : "/mo";
 
   return (
     <div
@@ -100,17 +100,15 @@ function PlanCard({
             Most Popular
           </Badge>
         )}
+        {yearly && (
+          <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
+            {plan.yearlySavePct}% off
+          </Badge>
+        )}
       </div>
       <div className="flex items-baseline gap-1.5 mt-3">
-        <span className="text-2xl font-bold">
-          ${price.toFixed(price % 1 === 0 ? 0 : 2)}
-        </span>
-        <span className="text-xs text-muted-foreground">/mo</span>
-        {originalPrice && (
-          <span className="text-xs text-muted-foreground line-through ml-1">
-            ${originalPrice}
-          </span>
-        )}
+        <span className="text-2xl font-bold">${price}</span>
+        <span className="text-xs text-muted-foreground">{period}</span>
       </div>
       <ul className="space-y-1.5 mt-3 flex-1">
         {plan.features.map((f) => (
@@ -437,22 +435,19 @@ export function UsageDialog({ open, onOpenChange, outOfCredits }: UsageDialogPro
                   >
                     Yearly
                   </span>
-                  <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
-                    Save 17%
-                  </Badge>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <PlanCard
                     plan={PLAN_DISPLAY.pro}
                     yearly={yearly}
-                    popular
                     onUpgrade={() => handleUpgrade("pro")}
                     loading={upgradeLoading === "pro"}
                   />
                   <PlanCard
                     plan={PLAN_DISPLAY.studio}
                     yearly={yearly}
+                    popular
                     onUpgrade={() => handleUpgrade("studio")}
                     loading={upgradeLoading === "studio"}
                   />
@@ -618,7 +613,7 @@ export function UsageDialog({ open, onOpenChange, outOfCredits }: UsageDialogPro
                             <>
                               Switch to yearly and save{" "}
                               <span className="text-primary font-medium">
-                                ${isPro ? "38" : "78"}/yr
+                                ${isPro ? "79" : "119"}/yr
                               </span>
                             </>
                           )}

@@ -26,9 +26,9 @@ export function estimateCost(
 
 export const PLAN_PRICES: Record<string, number> = {
   pro_monthly: 19,
-  pro_yearly: 190, // ~$15.83/mo
+  pro_yearly: 149, // ~$12.42/mo, 35% off
   studio_monthly: 39,
-  studio_yearly: 390, // ~$32.50/mo
+  studio_yearly: 349, // ~$29.08/mo, 25% off
 };
 
 export const PLAN_DISPLAY = {
@@ -44,30 +44,31 @@ export const PLAN_DISPLAY = {
   pro: {
     name: "Pro",
     monthly: 19,
-    yearly: 190,
-    yearlyPerMonth: 15.83,
+    yearly: 149,
+    yearlyPerMonth: 12.42,
+    yearlySavePct: 35,
     credits: 75,
     features: [
       "75 credits/month",
+      "Icons, Screenshots, Keywords & Description",
       "All seasonal themes",
-      "Unlimited history",
-      "Credit top-ups from $5",
+      "Multi-size export with Asset Library",
     ],
   },
   studio: {
     name: "Studio",
     monthly: 39,
-    yearly: 390,
-    yearlyPerMonth: 32.5,
+    yearly: 349,
+    yearlyPerMonth: 29.08,
+    yearlySavePct: 25,
     credits: 200,
     features: [
       "200 credits/month",
-      "All seasonal themes",
-      "Unlimited history",
-      "Credit top-ups from $5",
+      "Everything in Pro",
       "API access (coming soon)",
+      "Priority support",
     ],
-    extraVsPro: ["+125 more credits/month", "API access (coming soon)"],
+    extraVsPro: ["+125 more credits/month", "API access (coming soon)", "Priority support"],
   },
 } as const;
 
