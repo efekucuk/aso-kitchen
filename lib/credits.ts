@@ -124,15 +124,20 @@ export async function refundCredits(
 ): Promise<boolean> {
   if (amount <= 0) return false;
 
-  // Atomic refund: reduce monthlyUsed (clamped to 0), only if user exists
+  // Atomic refund: reverse the deduction correctly.
+  // Deduction order was monthly first, then bonus, so refund reverses that:
+  // - Reduce monthlyUsed by up to `amount` (clamped to 0)
+  // - Any overflow (amount > monthlyUsed) goes back to bonusCredits
+  // Note: PostgreSQL evaluates all SET expressions using pre-update row values,
+  // so monthlyUsed in the bonusCredits expression is the original value.
   const result = await db
     .update(creditBalances)
     .set({
       monthlyUsed: sql`GREATEST(${creditBalances.monthlyUsed} - ${amount}, 0)`,
+      bonusCredits: sql`${creditBalances.bonusCredits} + GREATEST(${amount} - ${creditBalances.monthlyUsed}, 0)`,
     })
     .where(
-      sql`${creditBalances.userId} = ${userId}
-        AND ${creditBalances.monthlyUsed} > 0`
+      sql`${creditBalances.userId} = ${userId}`
     )
     .returning();
 

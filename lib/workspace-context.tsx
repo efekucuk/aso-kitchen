@@ -140,8 +140,36 @@ function workspaceReducer(state: WorkspaceState, action: Action): WorkspaceState
       return { ...state, compareSource: action.payload };
     case "SET_SHOW_PREVIEW":
       return { ...state, showPreview: action.payload };
-    case "CANCEL_GENERATION":
-      return { ...state, generating: false };
+    case "CANCEL_GENERATION": {
+      // Mark all "processing" results in the tree as "failed"
+      const cleanedTree = state.tree.map((node) => {
+        const hasProcessing = node.results.some((r) => r.status === "processing");
+        if (!hasProcessing) return node;
+        return {
+          ...node,
+          generating: false,
+          results: node.results.map((r) =>
+            r.status === "processing"
+              ? { ...r, status: "failed" as const }
+              : r
+          ),
+        };
+      });
+      // Remove nodes where ALL results are "failed" (nothing succeeded)
+      const prunedTree = cleanedTree.filter((node) =>
+        node.results.length === 0 || node.results.some((r) => r.status !== "failed")
+      );
+      // Fix activeNodeId if the active node was removed
+      const activeStillExists = prunedTree.some((n) => n.id === state.activeNodeId);
+      return {
+        ...state,
+        generating: false,
+        tree: prunedTree,
+        activeNodeId: activeStillExists
+          ? state.activeNodeId
+          : (prunedTree.length > 0 ? prunedTree[prunedTree.length - 1].id : null),
+      };
+    }
     case "TREE_ADD_NODE":
       return {
         ...state,

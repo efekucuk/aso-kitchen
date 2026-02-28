@@ -57,7 +57,9 @@ function SignInContent() {
               <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-center text-sm text-red-300">
                 {error === "OAuthAccountNotLinked"
                   ? "This email is already associated with another account."
-                  : "Something went wrong. Please try again."}
+                  : ["OAuthCallback", "OAuthSignin", "Callback"].includes(error)
+                    ? "Sign-in was cancelled."
+                    : "Something went wrong. Please try again."}
               </div>
             )}
 

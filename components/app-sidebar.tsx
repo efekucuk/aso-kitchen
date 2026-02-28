@@ -88,6 +88,7 @@ export function AppSidebar({
             if (isMobile) setOpenMobile(false);
           }}
           disabled={generating}
+          title="New Session (Ctrl+N)"
           className={`flex items-center justify-center gap-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98] ${
             generating
               ? "text-muted-foreground cursor-not-allowed opacity-50"
@@ -96,6 +97,9 @@ export function AppSidebar({
         >
           <Plus className="h-4 w-4" />
           New Session
+          <kbd className="ml-auto text-[10px] text-muted-foreground/60 font-mono tracking-tight">
+            Ctrl+N
+          </kbd>
         </button>
 
       </SidebarHeader>
@@ -136,7 +140,10 @@ export function AppSidebar({
                         active={activeId === item.id}
                         disabled={generating}
                         onClick={() => {
-                          if (!generating) onSelect(item.id);
+                          if (!generating) {
+                            onSelect(item.id);
+                            if (isMobile) setOpenMobile(false);
+                          }
                         }}
                         onDelete={() => onDelete(item.id)}
                         onTogglePin={() => onTogglePin(item.id)}

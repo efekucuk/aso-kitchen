@@ -267,8 +267,66 @@ describe("Stripe webhook", () => {
     const res = await POST(req as never);
     expect(res.status).toBe(200);
     expect(mockDbUpdate).not.toHaveBeenCalled();
-    // Only the idempotency insert should have been called (not checkout-related inserts)
+    // Only the post-handler idempotency insert should have been called (no checkout-related inserts)
     expect(mockDbInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 200 with duplicate flag when event was already processed", async () => {
+    mockConstructEvent.mockReturnValue({
+      id: "evt_already_processed",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          metadata: { userId: "user-1" },
+          subscription: "sub_test",
+          customer: "cus_test",
+        },
+      },
+    });
+
+    // Simulate event already in processedWebhookEvents table
+    mockWebhookFindFirst.mockResolvedValueOnce({
+      id: "existing-id",
+      stripeEventId: "evt_already_processed",
+      eventType: "checkout.session.completed",
+    });
+
+    const req = makeRequest("{}", "sig_valid");
+    const res = await POST(req as never);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.duplicate).toBe(true);
+
+    // Handler should NOT have run
+    expect(mockDbUpdate).not.toHaveBeenCalled();
+    expect(mockDbInsert).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when handler throws so Stripe retries", async () => {
+    mockConstructEvent.mockReturnValue({
+      id: "evt_handler_fail",
+      type: "customer.subscription.deleted",
+      data: {
+        object: {
+          id: "sub_test",
+          metadata: { userId: "user-1" },
+        },
+      },
+    });
+
+    // Make the first db.update call throw to simulate a handler failure
+    mockDbUpdate.mockImplementationOnce(() => {
+      throw new Error("DB connection lost");
+    });
+
+    const req = makeRequest("{}", "sig_valid");
+    const res = await POST(req as never);
+    expect(res.status).toBe(500);
+    const data = await res.json();
+    expect(data.error).toBe("Webhook handler failed");
+
+    // Event should NOT be marked as processed (no insert call)
+    expect(mockDbInsert).not.toHaveBeenCalled();
   });
 
   it("returns 200 for unhandled event types (acknowledges receipt)", async () => {

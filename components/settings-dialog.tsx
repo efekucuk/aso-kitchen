@@ -15,6 +15,20 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ExternalLink, Plus, Trash2, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useWorkspace } from "@/lib/workspace-context";
+import type { BatchSize } from "@/lib/types";
+
+const SETTINGS_KEY = "asokitchen:settings";
 
 const BATCH_OPTIONS = [1, 2, 3] as const;
 
@@ -24,6 +38,27 @@ const STYLE_PRESETS = [
   { id: "glassmorphism", label: "Glass", description: "Frosted & translucent" },
   { id: "pixel-art", label: "Pixel", description: "Retro & nostalgic" },
 ];
+
+/** Read saved settings from localStorage (safe for SSR). */
+export function loadSavedSettings(): {
+  defaultBatch: BatchSize;
+  defaultStyle: string;
+} {
+  if (typeof window === "undefined")
+    return { defaultBatch: 2, defaultStyle: "" };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { defaultBatch: 2, defaultStyle: "" };
+    const parsed = JSON.parse(raw);
+    const batch = [1, 2, 3].includes(parsed.defaultBatch)
+      ? (parsed.defaultBatch as BatchSize)
+      : 2;
+    const style = typeof parsed.defaultStyle === "string" ? parsed.defaultStyle : "";
+    return { defaultBatch: batch, defaultStyle: style };
+  } catch {
+    return { defaultBatch: 2, defaultStyle: "" };
+  }
+}
 
 interface ApiKeyInfo {
   id: string;
@@ -40,8 +75,23 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const { data: session } = useSession();
-  const [defaultBatch, setDefaultBatch] = useState<1 | 2 | 3>(2);
-  const [defaultStyle, setDefaultStyle] = useState("");
+  const [, dispatch] = useWorkspace();
+
+  // Initialize from localStorage
+  const [defaultBatch, setDefaultBatch] = useState<BatchSize>(() => {
+    return loadSavedSettings().defaultBatch;
+  });
+  const [defaultStyle, setDefaultStyle] = useState(() => {
+    return loadSavedSettings().defaultStyle;
+  });
+
+  // Persist to localStorage whenever either value changes
+  useEffect(() => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ defaultBatch, defaultStyle })
+    );
+  }, [defaultBatch, defaultStyle]);
 
   // API Keys state (Studio only)
   const [apiKeys, setApiKeys] = useState<ApiKeyInfo[]>([]);
@@ -49,6 +99,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const [newKeyName, setNewKeyName] = useState("");
   const [creatingKey, setCreatingKey] = useState(false);
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
+  const [keyToRevoke, setKeyToRevoke] = useState<string | null>(null);
 
   const isStudio = (session?.user as Record<string, unknown>)?.plan === "studio";
 
@@ -149,7 +200,10 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 {BATCH_OPTIONS.map((size) => (
                   <button
                     key={size}
-                    onClick={() => setDefaultBatch(size)}
+                    onClick={() => {
+                      setDefaultBatch(size);
+                      dispatch({ type: "SET_BATCH_SIZE", payload: size });
+                    }}
                     className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                       defaultBatch === size
                         ? "border-foreground/30 bg-accent text-foreground"
@@ -174,11 +228,15 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 {STYLE_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
-                    onClick={() =>
-                      setDefaultStyle(
-                        defaultStyle === preset.id ? "" : preset.id
-                      )
-                    }
+                    onClick={() => {
+                      const newStyle =
+                        defaultStyle === preset.id ? "" : preset.id;
+                      setDefaultStyle(newStyle);
+                      dispatch({
+                        type: "SET_STYLE_PRESET",
+                        payload: newStyle,
+                      });
+                    }}
                     className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
                       defaultStyle === preset.id
                         ? "border-foreground/30 bg-accent"
@@ -225,12 +283,16 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        handleCopyKey(newKeyValue);
-                        setNewKeyValue(null);
-                      }}
+                      onClick={() => handleCopyKey(newKeyValue)}
                     >
                       <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setNewKeyValue(null)}
+                    >
+                      Got it
                     </Button>
                   </div>
                 </div>
@@ -295,7 +357,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleRevokeKey(key.id)}
+                          onClick={() => setKeyToRevoke(key.id)}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>
@@ -304,6 +366,38 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                   ))}
                 </div>
               )}
+
+              {/* Revoke confirmation dialog */}
+              <AlertDialog
+                open={keyToRevoke !== null}
+                onOpenChange={(open) => {
+                  if (!open) setKeyToRevoke(null);
+                }}
+              >
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Revoke API key?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This key will immediately stop working. Any integrations
+                      using it will break.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      onClick={() => {
+                        if (keyToRevoke) {
+                          handleRevokeKey(keyToRevoke);
+                          setKeyToRevoke(null);
+                        }
+                      }}
+                    >
+                      Revoke
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </TabsContent>
           )}
 

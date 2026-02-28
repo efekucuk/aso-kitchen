@@ -15,6 +15,7 @@ import { inferGenerateParams } from "@/lib/infer-mode";
 import { generateItemLabel, generateThumbnail } from "@/lib/storage";
 import { downloadAllAsZip, exportPack, EXPORT_PACKS } from "@/lib/export";
 import { toast } from "sonner";
+import { loadSavedSettings } from "@/components/settings-dialog";
 import { UsageDialog } from "@/components/usage-dialog";
 import { UserMenu } from "@/components/user-menu";
 import { UsageProvider, useUsage } from "@/lib/use-usage";
@@ -45,7 +46,7 @@ function ASOKitchenInner() {
   const [state, dispatch] = useWorkspace();
   const [headerUsageOpen, setHeaderUsageOpen] = useState(false);
   const [headerUsageOutOfCredits, setHeaderUsageOutOfCredits] = useState(false);
-  const { usage, refreshUsage } = useUsage();
+  const { usage, loading: usageLoading, refreshUsage } = useUsage();
 
   const {
     history,
@@ -68,10 +69,25 @@ function ASOKitchenInner() {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.has("session_id") || url.searchParams.has("topup")) {
+      const isTopup = url.searchParams.has("topup");
       url.searchParams.delete("session_id");
       url.searchParams.delete("topup");
       window.history.replaceState({}, "", url.pathname);
+      if (isTopup) {
+        toast.success("Credits added to your account!");
+      } else {
+        toast.success("Welcome! Your plan is now active.");
+      }
+      refreshUsage();
     }
+  }, [refreshUsage]);
+
+  // Apply saved default settings on initial mount
+  useEffect(() => {
+    const saved = loadSavedSettings();
+    dispatch({ type: "SET_BATCH_SIZE", payload: saved.defaultBatch });
+    dispatch({ type: "SET_STYLE_PRESET", payload: saved.defaultStyle });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Track which node is currently generating
@@ -597,7 +613,67 @@ function ASOKitchenInner() {
   const handleCancel = useCallback(() => {
     genHook.cancel();
     dispatch({ type: "CANCEL_GENERATION" });
+    toast("Generation cancelled");
   }, [genHook, dispatch]);
+
+  // ── Remove Background ──
+  const [removingBgNodeId, setRemovingBgNodeId] = useState<string | null>(null);
+  const [removingBgResultIndex, setRemovingBgResultIndex] = useState<number | null>(null);
+
+  const handleRemoveBg = useCallback(
+    async (nodeId: string, resultIndex: number) => {
+      const node = state.tree.find((n) => n.id === nodeId);
+      const result = node?.results[resultIndex];
+      if (!result?.imageUrl) return;
+
+      setRemovingBgNodeId(nodeId);
+      setRemovingBgResultIndex(resultIndex);
+
+      try {
+        const res = await fetch("/api/remove-bg", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageUrl: result.imageUrl }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Background removal failed");
+
+        // Update the tree node result with the new bg-removed image URL
+        const updatedResults = node!.results.map((r, i) =>
+          i === resultIndex ? { ...r, imageUrl: data.imageUrl as string } : r
+        );
+        dispatch({
+          type: "TREE_UPDATE_NODE",
+          payload: { id: nodeId, updates: { results: updatedResults } },
+        });
+
+        // Persist updated tree to history
+        const historyId = state.activeHistoryId;
+        if (historyId) {
+          const updatedTree = state.tree.map((n) =>
+            n.id === nodeId ? { ...n, results: updatedResults } : n
+          );
+          const treeSnapshots = treeToSnapshots(updatedTree);
+          const leafResults = collectLeafHistoryResults(updatedTree);
+          updateHistoryItem(historyId, (prev) => ({
+            ...prev,
+            results: leafResults.length > 0 ? leafResults : prev.results,
+            tree: treeSnapshots,
+          }));
+        }
+
+        toast.success("Background removed");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to remove background";
+        toast.error(message);
+      } finally {
+        setRemovingBgNodeId(null);
+        setRemovingBgResultIndex(null);
+      }
+    },
+    [state.tree, state.activeHistoryId, dispatch, updateHistoryItem]
+  );
 
   const handleUseAsSource = useCallback(
     (nodeId: string, resultIndex: number, thumbUrl: string) => {
@@ -612,6 +688,10 @@ function ASOKitchenInner() {
 
   const handleNewGeneration = useCallback(() => {
     dispatch({ type: "NEW_SESSION" });
+    // Apply saved default settings to the fresh session
+    const saved = loadSavedSettings();
+    dispatch({ type: "SET_BATCH_SIZE", payload: saved.defaultBatch });
+    dispatch({ type: "SET_STYLE_PRESET", payload: saved.defaultStyle });
     generatingNodeIdRef.current = null;
     nodeToServerIdRef.current.clear();
     genHook.loadResults([]);
@@ -641,6 +721,10 @@ function ASOKitchenInner() {
       // If the deleted session is the one on screen, clear workspace
       if (state.activeHistoryId === id) {
         dispatch({ type: "NEW_SESSION" });
+        // Apply saved default settings to the fresh session
+        const saved = loadSavedSettings();
+        dispatch({ type: "SET_BATCH_SIZE", payload: saved.defaultBatch });
+        dispatch({ type: "SET_STYLE_PRESET", payload: saved.defaultStyle });
         generatingNodeIdRef.current = null;
         nodeToServerIdRef.current.clear();
         genHook.loadResults([]);
@@ -655,12 +739,28 @@ function ASOKitchenInner() {
     handleGenerateRef.current = handleGenerate;
   });
 
+  const handleCancelRef = useRef(handleCancel);
+  useEffect(() => {
+    handleCancelRef.current = handleCancel;
+  });
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const meta = e.metaKey || e.ctrlKey;
       if (meta && e.key === "n") {
         e.preventDefault();
         if (!state.generating) handleNewGeneration();
+      }
+      // Escape to cancel — only when generating and no dialog/popover is open
+      if (e.key === "Escape" && state.generating) {
+        const active = document.activeElement;
+        const isInDialog =
+          active?.closest("[role='dialog']") ||
+          active?.closest("[data-radix-popper-content-wrapper]");
+        if (!isInDialog) {
+          e.preventDefault();
+          handleCancelRef.current();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -834,6 +934,14 @@ function ASOKitchenInner() {
             </span>
             <div className="ml-auto flex items-center gap-2">
               {(() => {
+                if (usageLoading && usage === null) {
+                  // Skeleton placeholder while usage data is loading
+                  return (
+                    <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1">
+                      <span className="h-3 w-16 animate-pulse bg-muted rounded" />
+                    </div>
+                  );
+                }
                 const remaining = usage?.remaining ?? 0;
                 const monthly = usage?.monthlyCredits ?? 1;
                 const pct = remaining / monthly;
@@ -854,7 +962,7 @@ function ASOKitchenInner() {
                     }`}
                   >
                     <span className={isEmpty || isCritical ? "text-red-500" : isWarning ? "text-amber-500" : "text-primary"}>✦</span>
-                    {usage !== null ? (isEmpty ? "0 credits" : `${remaining} credits`) : "..."}
+                    {isEmpty ? "0 credits" : `${remaining} credits`}
                   </button>
                 );
               })()}
@@ -875,12 +983,15 @@ function ASOKitchenInner() {
             onCancel={handleCancel}
             onUpscale={handleUpscale}
             onRetry={handleRetry}
+            onRemoveBg={handleRemoveBg}
             onExportSizes={handleExportSizes}
             onUseAsSource={handleUseAsSource}
             onDownloadAll={handleDownloadAll}
             onQuickAction={handleQuickAction}
             onSelectHistory={handleSelectHistory}
             recentHistory={history.slice(0, 6)}
+            removingBgNodeId={removingBgNodeId}
+            removingBgIndex={removingBgResultIndex}
           />
         </SidebarInset>
       </div>

@@ -7,6 +7,8 @@ const publicPaths = [
   "/auth/error",
   "/api/auth",
   "/api/stripe/webhook", // Stripe webhooks bypass auth (signature-verified separately)
+  "/terms",
+  "/privacy",
 ];
 
 const SECURITY_HEADERS = {
@@ -35,6 +37,7 @@ function validateOrigin(request: NextRequest): boolean {
 
   const allowedOrigins = [
     process.env.NEXTAUTH_URL,
+    "https://app.aso.kitchen",
     "https://aso.kitchen",
     "https://www.aso.kitchen",
   ].filter(Boolean);

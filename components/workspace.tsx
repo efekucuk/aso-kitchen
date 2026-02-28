@@ -21,12 +21,15 @@ interface WorkspaceProps {
   onCancel: () => void;
   onUpscale: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry: (nodeId: string, resultIndex: number) => void;
+  onRemoveBg: (nodeId: string, resultIndex: number) => void;
   onExportSizes: (nodeId: string, resultIndex: number, packId: string) => void;
   onUseAsSource: (nodeId: string, resultIndex: number, thumbUrl: string) => void;
   onDownloadAll: (nodeId: string) => void;
   onQuickAction: (action: string) => void;
   onSelectHistory: (id: string) => void;
   recentHistory: HistoryItem[];
+  removingBgNodeId?: string | null;
+  removingBgIndex?: number | null;
 }
 
 export function Workspace({
@@ -34,12 +37,15 @@ export function Workspace({
   onCancel,
   onUpscale,
   onRetry,
+  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onDownloadAll,
   onQuickAction,
   onSelectHistory,
   recentHistory,
+  removingBgNodeId,
+  removingBgIndex,
 }: WorkspaceProps) {
   const [state] = useWorkspace();
   const [dismissedErrorMsg, setDismissedErrorMsg] = useState<string | null>(null);
@@ -126,10 +132,13 @@ export function Workspace({
                 tree={tree}
                 onUpscale={onUpscale}
                 onRetry={onRetry}
+                onRemoveBg={onRemoveBg}
                 onExportSizes={onExportSizes}
                 onUseAsSource={onUseAsSource}
                 onPreviewMockup={handlePreviewMockup}
                 onDownloadAll={onDownloadAll}
+                removingBgNodeId={removingBgNodeId}
+                removingBgIndex={removingBgIndex}
               />
             </div>
           </div>

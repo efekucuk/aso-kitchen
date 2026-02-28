@@ -25,8 +25,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EXPORT_PACKS } from "@/lib/export";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { EXPORT_PACKS, copyImageToClipboard } from "@/lib/export";
+
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import type { GenerationResult, Resolution } from "@/lib/types";
@@ -71,7 +71,7 @@ export function ResultCard({
   removingBg,
 }: ResultCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false);
-  const isMobile = useIsMobile();
+
   const [elapsed, setElapsed] = useState(0);
 
   const isGenerating =
@@ -152,8 +152,9 @@ export function ResultCard({
     );
   }
 
+  const RES_ORDER: Record<string, number> = { "1K": 1, "2K": 2, "4K": 3 };
   const availableUpscales = UPSCALE_OPTIONS.filter(
-    (o) => o.value !== result.resolution
+    (o) => RES_ORDER[o.value] > RES_ORDER[result.resolution || "1K"]
   );
 
   return (
@@ -190,9 +191,7 @@ export function ResultCard({
 
         {result.resolution && imgLoaded && (
           <div
-            className={`absolute top-2 left-2 transition-opacity ${
-              isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            }`}
+            className="absolute top-2 left-2 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <Badge
               variant="secondary"
@@ -205,13 +204,14 @@ export function ResultCard({
 
         {imgLoaded && (
           <div
-            className={`absolute top-2 right-2 transition-opacity ${
-              isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            }`}
+            className="absolute top-2 right-2 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 transition-colors">
+                <button
+                  aria-label="Result options"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/50 backdrop-blur-sm text-white hover:bg-black/70 transition-colors"
+                >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
@@ -272,6 +272,22 @@ export function ResultCard({
                   >
                     <Download className="h-4 w-4 mr-2" />
                     Download PNG
+                  </DropdownMenuItem>
+                )}
+
+                {result.imageUrl && (
+                  <DropdownMenuItem
+                    onClick={async () => {
+                      try {
+                        await copyImageToClipboard(result.imageUrl!);
+                        toast.success("Image copied");
+                      } catch {
+                        toast.error("Failed to copy image");
+                      }
+                    }}
+                  >
+                    <ClipboardCopy className="h-4 w-4 mr-2" />
+                    Copy image
                   </DropdownMenuItem>
                 )}
 
