@@ -131,7 +131,7 @@ export function SidebarHistoryItem({
             />
           ) : (
             <p
-              className="text-sm font-medium truncate leading-tight"
+              className="text-sm font-medium truncate leading-snug"
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 startEditing();
@@ -140,7 +140,7 @@ export function SidebarHistoryItem({
               {item.label}
             </p>
           )}
-          <div className="flex items-center gap-1.5 mt-0.5">
+          <div className="flex items-center gap-1.5 mt-1">
             <span className="text-muted-foreground">
               {MODE_ICONS[item.mode]}
             </span>

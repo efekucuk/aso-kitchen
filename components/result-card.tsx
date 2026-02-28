@@ -42,6 +42,7 @@ interface ResultCardProps {
   index: number;
   prompt?: string;
   generationStartedAt?: number;
+  generating?: boolean;
   onPreview: () => void;
   onUpscale?: (resolution: Resolution) => void;
   onRetry?: () => void;
@@ -61,6 +62,7 @@ export function ResultCard({
   index,
   prompt,
   generationStartedAt,
+  generating,
   onPreview,
   onUpscale,
   onRetry,
@@ -140,8 +142,8 @@ export function ResultCard({
           <p className="text-sm text-destructive">Oops, this one failed</p>
           {onRetry && (
             <button
-              onClick={onRetry}
-              className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/20 transition-colors"
+              onClick={() => { if (!generating) onRetry(); }}
+              className={`flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/20 transition-colors${generating ? " opacity-50 pointer-events-none" : ""}`}
             >
               <RotateCcw className="h-3 w-3" />
               Retry
@@ -217,7 +219,10 @@ export function ResultCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {onUseAsSource && (
-                  <DropdownMenuItem onClick={onUseAsSource}>
+                  <DropdownMenuItem
+                    onClick={() => { if (!generating) onUseAsSource(); }}
+                    className={generating ? "opacity-50 pointer-events-none" : ""}
+                  >
                     <Pencil className="h-4 w-4 mr-2" />
                     Refine
                   </DropdownMenuItem>
@@ -232,7 +237,9 @@ export function ResultCard({
 
                 {onUpscale && availableUpscales.length > 0 && (
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
+                    <DropdownMenuSubTrigger
+                      className={generating ? "opacity-50 pointer-events-none" : ""}
+                    >
                       <ArrowUpCircle className="h-4 w-4 mr-2" />
                       Upscale
                     </DropdownMenuSubTrigger>
@@ -240,7 +247,7 @@ export function ResultCard({
                       {availableUpscales.map((opt) => (
                         <DropdownMenuItem
                           key={opt.value}
-                          onClick={() => onUpscale(opt.value)}
+                          onClick={() => { if (!generating) onUpscale(opt.value); }}
                         >
                           <span>
                             {opt.label}{" "}
@@ -258,7 +265,10 @@ export function ResultCard({
                 )}
 
                 {onRemoveBg && !removingBg && (
-                  <DropdownMenuItem onClick={onRemoveBg}>
+                  <DropdownMenuItem
+                    onClick={() => { if (!generating) onRemoveBg(); }}
+                    className={generating ? "opacity-50 pointer-events-none" : ""}
+                  >
                     <Eraser className="h-4 w-4 mr-2" />
                     Remove background
                   </DropdownMenuItem>

@@ -12,6 +12,7 @@ import type { TreeNode, Resolution } from "@/lib/types";
 interface TreeNodeCardProps {
   node: TreeNode;
   tree: TreeNode[];
+  generating?: boolean;
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
   onRemoveBg?: (nodeId: string, resultIndex: number) => void;
@@ -33,6 +34,7 @@ const MODE_LABELS: Record<string, string> = {
 export function TreeNodeCard({
   node,
   tree,
+  generating,
   onUpscale,
   onRetry,
   onRemoveBg,
@@ -90,6 +92,7 @@ export function TreeNodeCard({
       index={i}
       prompt={node.input.prompt}
       generationStartedAt={node.createdAt}
+      generating={generating}
       onPreview={() => setPreviewIndex(i)}
       onUpscale={
         onUpscale ? (res) => onUpscale(node.id, i, res) : undefined
