@@ -18,7 +18,7 @@ function ErrorContent() {
   const message = errorMessages[error || ""] || errorMessages.Default;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-black">
+    <div className="relative min-h-dvh overflow-hidden bg-black">
       {/* Subtle gradient background */}
       <div className="absolute inset-0">
         <div className="absolute -left-[10%] -top-[15%] h-[55%] w-[55%] rounded-full bg-[#20B870]/20 blur-[120px]" />
@@ -36,7 +36,7 @@ function ErrorContent() {
         }}
       />
 
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
+      <div className="relative z-10 flex min-h-dvh items-center justify-center px-4">
         <div className="w-full max-w-sm space-y-6 text-center">
           <img
             src="/asokitchen-icon.png"
@@ -69,7 +69,7 @@ export default function AuthErrorPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-black">
+        <div className="flex min-h-dvh items-center justify-center bg-black">
           <div className="text-sm text-white/40">Loading...</div>
         </div>
       }

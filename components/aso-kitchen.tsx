@@ -839,7 +839,7 @@ function ASOKitchenInner() {
 
   return (
     <SidebarProvider>
-      <div className="flex h-screen w-full overflow-hidden">
+      <div className="flex h-dvh w-full overflow-hidden">
         <AppSidebar
           history={history}
           activeId={state.activeHistoryId}
