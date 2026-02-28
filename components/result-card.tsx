@@ -89,19 +89,13 @@ export function ResultCard({
     return () => clearInterval(interval);
   }, [isGenerating, generationStartedAt]);
 
-  const handleDownload = async (url: string) => {
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `aso-kitchen-${Date.now()}-${index + 1}.png`;
-      a.click();
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      window.open(url, "_blank");
-    }
+  const handleDownload = (url: string) => {
+    const filename = `aso-kitchen-${Date.now()}-${index + 1}.png`;
+    const downloadUrl = `/api/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(filename)}`;
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = filename;
+    a.click();
   };
 
   if (result.status === "processing" || result.status === "starting") {

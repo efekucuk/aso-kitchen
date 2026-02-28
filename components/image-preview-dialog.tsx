@@ -22,20 +22,14 @@ export function ImagePreviewDialog({
   resolution,
   onClose,
 }: ImagePreviewDialogProps) {
-  const handleDownload = async () => {
+  const handleDownload = () => {
     if (!imageUrl) return;
-    try {
-      const res = await fetch(imageUrl);
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `aso-kitchen-${Date.now()}.png`;
-      a.click();
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      window.open(imageUrl, "_blank");
-    }
+    const filename = `aso-kitchen-${Date.now()}.png`;
+    const downloadUrl = `/api/download?url=${encodeURIComponent(imageUrl)}&name=${encodeURIComponent(filename)}`;
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = filename;
+    a.click();
   };
 
   return (
