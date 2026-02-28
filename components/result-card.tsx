@@ -181,7 +181,7 @@ export function ResultCard({
         {/* Overlay controls — outside squircle clip, inset to stay within visual bounds */}
         {result.resolution && imgLoaded && (
           <div
-            className="absolute top-2.5 left-2.5 z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute top-[8%] left-[8%] z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <Badge
               variant="secondary"
@@ -194,7 +194,7 @@ export function ResultCard({
 
         {imgLoaded && (
           <div
-            className="absolute top-2.5 right-2.5 z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute top-[8%] right-[8%] z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
