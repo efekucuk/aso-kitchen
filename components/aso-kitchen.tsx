@@ -17,7 +17,9 @@ import { downloadAllAsZip, exportPack, EXPORT_PACKS } from "@/lib/export";
 import { toast } from "sonner";
 import { loadSavedSettings } from "@/components/settings-dialog";
 import { UsageDialog } from "@/components/usage-dialog";
+import { HelpDialog } from "@/components/help-dialog";
 import { UserMenu } from "@/components/user-menu";
+import { CircleHelp } from "lucide-react";
 import { UsageProvider, useUsage } from "@/lib/use-usage";
 import {
   treeToSnapshots,
@@ -46,6 +48,7 @@ function ASOKitchenInner() {
   const [state, dispatch] = useWorkspace();
   const [headerUsageOpen, setHeaderUsageOpen] = useState(false);
   const [headerUsageOutOfCredits, setHeaderUsageOutOfCredits] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const { usage, loading: usageLoading, refreshUsage } = useUsage();
 
   const {
@@ -861,6 +864,13 @@ function ASOKitchenInner() {
               {TOOL_LABELS[state.activeTool]}
             </span>
             <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={() => setHelpOpen(true)}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+                aria-label="Kitchen Guide"
+              >
+                <CircleHelp className="h-4 w-4" />
+              </button>
               {(() => {
                 if (usageLoading && usage === null) {
                   // Skeleton placeholder while usage data is loading
@@ -897,6 +907,7 @@ function ASOKitchenInner() {
               <UserMenu />
             </div>
           </div>
+          <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
           <UsageDialog
             open={headerUsageOpen}
             onOpenChange={(open) => {
