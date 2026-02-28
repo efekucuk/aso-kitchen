@@ -21,7 +21,6 @@ export interface WorkspaceState {
   results: GenerationResult[];
   generating: boolean;
   error: string | null;
-  removingBgIndex: number | null;
   // Tree
   tree: TreeNode[];
   activeNodeId: string | null;
@@ -46,7 +45,6 @@ const initialState: WorkspaceState = {
   results: [],
   generating: false,
   error: null,
-  removingBgIndex: null,
   tree: [],
   activeNodeId: null,
   branchFrom: null,
@@ -72,7 +70,6 @@ type Action =
   | { type: "UPDATE_RESULT"; payload: { index: number; result: GenerationResult } }
   | { type: "SET_GENERATING"; payload: boolean }
   | { type: "SET_ERROR"; payload: string | null }
-  | { type: "SET_REMOVING_BG_INDEX"; payload: number | null }
   | { type: "SET_COMPARE_SOURCE"; payload: { imageUrl: string; label: string } | null }
   | { type: "SET_SHOW_PREVIEW"; payload: boolean }
   | { type: "CANCEL_GENERATION" }
@@ -134,8 +131,6 @@ function workspaceReducer(state: WorkspaceState, action: Action): WorkspaceState
       return { ...state, generating: action.payload };
     case "SET_ERROR":
       return { ...state, error: action.payload };
-    case "SET_REMOVING_BG_INDEX":
-      return { ...state, removingBgIndex: action.payload };
     case "SET_COMPARE_SOURCE":
       return { ...state, compareSource: action.payload };
     case "SET_SHOW_PREVIEW":

@@ -12,7 +12,6 @@ export function useGeneration() {
   const [results, setResults] = useState<GenerationResult[]>([]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [removingBgIndex, setRemovingBgIndex] = useState<number | null>(null);
   const [currentGenerationId, setCurrentGenerationId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -282,43 +281,6 @@ export function useGeneration() {
     []
   );
 
-  const removeBg = useCallback(async (index: number) => {
-    setRemovingBgIndex(index);
-
-    let imageUrl: string | undefined;
-    setResults((prev) => {
-      imageUrl = prev[index]?.imageUrl;
-      return prev;
-    });
-
-    if (!imageUrl) {
-      setRemovingBgIndex(null);
-      return null;
-    }
-
-    try {
-      const res = await fetch("/api/remove-bg", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Background removal failed");
-
-      setResults((prev) =>
-        prev.map((r, i) =>
-          i === index ? { ...r, imageUrl: data.imageUrl } : r
-        )
-      );
-      return data.imageUrl as string;
-    } catch {
-      return null;
-    } finally {
-      setRemovingBgIndex(null);
-    }
-  }, []);
-
   const upscale = useCallback(
     async (
       imageUrl: string,
@@ -390,12 +352,10 @@ export function useGeneration() {
     results,
     generating,
     error,
-    removingBgIndex,
     generate,
     cancel,
     retrySingle,
     refineSingle,
-    removeBg,
     upscale,
     loadResults,
     resumePolling,

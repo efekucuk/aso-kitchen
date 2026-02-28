@@ -24,8 +24,8 @@ export function TreeSourceCard({ imageUrl, generating, onRefine }: TreeSourceCar
       <Badge variant="secondary" className="text-[11px] font-medium">
         Original
       </Badge>
-      <div className="group relative w-[200px] sm:w-[280px]">
-        <div className="aspect-square icon-squircle bg-muted/30">
+      <div className="group relative w-[200px] sm:w-[280px] aspect-square">
+        <div className="absolute inset-0 icon-squircle bg-muted/30">
           <img
             src={imageUrl}
             alt="Source icon"
@@ -34,7 +34,7 @@ export function TreeSourceCard({ imageUrl, generating, onRefine }: TreeSourceCar
         </div>
         {onRefine && (
           <div
-            className={`absolute top-2 right-2 transition-opacity ${
+            className={`absolute top-2.5 right-2.5 z-10 transition-opacity ${
               isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }${generating ? " opacity-50 pointer-events-none" : ""}`}
           >

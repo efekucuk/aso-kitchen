@@ -5,7 +5,6 @@ import {
   Download,
   Loader2,
   RotateCcw,
-  Eraser,
   Package,
   ArrowUpCircle,
   MoreHorizontal,
@@ -46,11 +45,9 @@ interface ResultCardProps {
   onPreview: () => void;
   onUpscale?: (resolution: Resolution) => void;
   onRetry?: () => void;
-  onRemoveBg?: () => void;
   onExportSizes?: (packId: string) => void;
   onUseAsSource?: () => void;
   onPreviewMockup?: () => void;
-  removingBg?: boolean;
 }
 
 // Timer ticks at ~1.4x real speed so displayed seconds lag behind wall-clock,
@@ -66,11 +63,9 @@ export function ResultCard({
   onPreview,
   onUpscale,
   onRetry,
-  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onPreviewMockup,
-  removingBg,
 }: ResultCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false);
 
@@ -166,34 +161,27 @@ export function ResultCard({
       transition={{ delay: index * 0.1, duration: 0.3 }}
       className="group relative"
     >
-      <div className="relative aspect-square icon-squircle bg-muted/30">
-        {!imgLoaded && <Skeleton className="absolute inset-0" />}
-        {result.imageUrl && (
-          <img
-            src={result.imageUrl}
-            alt={`Generated icon ${index + 1}`}
-            className={`h-full w-full object-cover cursor-pointer transition-opacity duration-300 ${
-              imgLoaded ? "opacity-100" : "opacity-0"
-            }`}
-            onClick={onPreview}
-            onLoad={() => setImgLoaded(true)}
-          />
-        )}
+      <div className="relative aspect-square">
+        {/* Squircle-clipped image layer */}
+        <div className="absolute inset-0 icon-squircle bg-muted/30">
+          {!imgLoaded && <Skeleton className="h-full w-full" />}
+          {result.imageUrl && (
+            <img
+              src={result.imageUrl}
+              alt={`Generated icon ${index + 1}`}
+              className={`h-full w-full object-cover cursor-pointer transition-opacity duration-300 ${
+                imgLoaded ? "opacity-100" : "opacity-0"
+              }`}
+              onClick={onPreview}
+              onLoad={() => setImgLoaded(true)}
+            />
+          )}
+        </div>
 
-        {removingBg && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-sm z-10">
-            <div className="flex flex-col items-center gap-2">
-              <Loader2 className="h-5 w-5 animate-spin text-white" />
-              <span className="text-xs text-white font-medium">
-                Removing background...
-              </span>
-            </div>
-          </div>
-        )}
-
+        {/* Overlay controls — outside squircle clip, inset to stay within visual bounds */}
         {result.resolution && imgLoaded && (
           <div
-            className="absolute top-2 left-2 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute top-2.5 left-2.5 z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <Badge
               variant="secondary"
@@ -206,7 +194,7 @@ export function ResultCard({
 
         {imgLoaded && (
           <div
-            className="absolute top-2 right-2 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute top-2.5 right-2.5 z-10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -262,16 +250,6 @@ export function ResultCard({
                       ))}
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
-                )}
-
-                {onRemoveBg && !removingBg && (
-                  <DropdownMenuItem
-                    onClick={() => { if (!generating) onRemoveBg(); }}
-                    className={generating ? "opacity-50 pointer-events-none" : ""}
-                  >
-                    <Eraser className="h-4 w-4 mr-2" />
-                    Remove background
-                  </DropdownMenuItem>
                 )}
 
                 <DropdownMenuSeparator />
