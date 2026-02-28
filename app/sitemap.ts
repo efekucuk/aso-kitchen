@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://aso.kitchen",
+      url: "https://app.aso.kitchen",
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,

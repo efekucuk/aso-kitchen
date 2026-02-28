@@ -31,10 +31,15 @@ const PLAN_PILL: Record<string, string> = {
 };
 
 export function UserMenu() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { usage } = useUsage();
   const [usageOpen, setUsageOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Show a shimmer placeholder while the session is hydrating
+  if (status === "loading") {
+    return <div className="h-8 w-8 animate-pulse bg-muted rounded-full" />;
+  }
 
   const plan = usage?.plan || "free";
   const planLabel = plan.charAt(0).toUpperCase() + plan.slice(1);
@@ -151,6 +156,14 @@ export function UserMenu() {
           <DropdownMenuItem
             onClick={() => {
               clearRefCache(session?.user?.id);
+              // Clear history localStorage cache
+              const userId = session?.user?.id;
+              if (userId) {
+                try { localStorage.removeItem(`asokitchen:history:${userId}`); } catch {}
+              }
+              try { localStorage.removeItem("asokitchen:history"); } catch {}
+              // Clear settings cache
+              try { localStorage.removeItem("asokitchen:settings"); } catch {}
               signOut({ callbackUrl: "/auth/signin" });
             }}
             className="gap-2 cursor-pointer text-muted-foreground"

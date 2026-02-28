@@ -34,17 +34,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  // Idempotency: atomically claim the event. If insert fails (duplicate), skip processing.
-  try {
-    await db.insert(processedWebhookEvents).values({
-      stripeEventId: event.id as string,
-      eventType: event.type as string,
-    });
-  } catch {
-    // Unique constraint violation — event already processed
+  // Idempotency check: skip if this event was already successfully processed.
+  const existing = await db.query.processedWebhookEvents.findFirst({
+    where: eq(processedWebhookEvents.stripeEventId, event.id as string),
+  });
+  if (existing) {
     return NextResponse.json({ received: true, duplicate: true });
   }
 
+  // Run the handler — if it throws, return 500 so Stripe retries.
   try {
     switch (event.type) {
       case "checkout.session.completed":
@@ -65,8 +63,23 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     console.error(`Webhook handler error for ${event.type}:`, error);
-    // Return 200 to acknowledge receipt even if handler fails
+    return NextResponse.json(
+      { error: "Webhook handler failed" },
+      { status: 500 }
+    );
   }
+
+  // Mark event as processed AFTER successful handling.
+  // Use onConflictDoNothing to handle the race condition where two
+  // concurrent deliveries both pass the SELECT check above — the
+  // handlers are already idempotent (upserts), so double-processing is safe.
+  await db
+    .insert(processedWebhookEvents)
+    .values({
+      stripeEventId: event.id as string,
+      eventType: event.type as string,
+    })
+    .onConflictDoNothing();
 
   return NextResponse.json({ received: true });
 }

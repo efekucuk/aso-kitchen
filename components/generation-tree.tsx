@@ -19,6 +19,7 @@ interface GenerationTreeProps {
   tree: TreeNode[];
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
+  onRemoveBg?: (nodeId: string, resultIndex: number) => void;
   onExportSizes?: (nodeId: string, resultIndex: number, packId: string) => void;
   onUseAsSource?: (nodeId: string, resultIndex: number, thumbUrl: string) => void;
   onPreviewMockup?: (imageUrl: string) => void;
@@ -31,6 +32,7 @@ export function GenerationTree({
   tree,
   onUpscale,
   onRetry,
+  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onPreviewMockup,
@@ -175,6 +177,7 @@ export function GenerationTree({
                 tree={tree}
                 onUpscale={onUpscale}
                 onRetry={onRetry}
+                onRemoveBg={onRemoveBg}
                 onExportSizes={onExportSizes}
                 onUseAsSource={onUseAsSource}
                 onPreviewMockup={onPreviewMockup}

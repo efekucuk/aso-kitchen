@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/auth/"],
       },
     ],
-    sitemap: "https://aso.kitchen/sitemap.xml",
+    sitemap: "https://app.aso.kitchen/sitemap.xml",
   };
 }

@@ -41,6 +41,7 @@ export function TreeSourceCard({ imageUrl, onRefine }: TreeSourceCardProps) {
               onClick={onRefine}
               className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white backdrop-blur-sm hover:bg-black/80 transition-colors"
               title="Use original as source"
+              aria-label="Use original as source"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>

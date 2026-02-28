@@ -359,6 +359,14 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
               <span className="text-[11px] font-medium text-muted-foreground">
                 Refining from result
               </span>
+              <button
+                onClick={() => {
+                  dispatch({ type: "SET_ACTIVE_NODE_ID", payload: null });
+                }}
+                className="ml-0.5 text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+              >
+                <X className="h-3 w-3" />
+              </button>
             </div>
           </div>
         )}
@@ -445,7 +453,10 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
           {/* Attach button */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="shrink-0 mb-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+              <button
+                aria-label="Attach image or reference"
+                className="shrink-0 mb-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
                 <Plus className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
@@ -472,21 +483,28 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
           </DropdownMenu>
 
           {/* Textarea */}
-          <textarea
-            ref={textareaRef}
-            value={state.inputText}
-            onChange={(e) => {
-              if (!state.pendingUpscale) {
-                dispatch({ type: "SET_INPUT_TEXT", payload: e.target.value });
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            readOnly={!!state.pendingUpscale}
-            rows={1}
-            maxLength={2000}
-            className={`flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[28px] py-1${state.pendingUpscale ? " opacity-50 cursor-default" : ""}`}
-          />
+          <div className="flex-1 relative">
+            <textarea
+              ref={textareaRef}
+              value={state.inputText}
+              onChange={(e) => {
+                if (!state.pendingUpscale) {
+                  dispatch({ type: "SET_INPUT_TEXT", payload: e.target.value });
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              readOnly={!!state.pendingUpscale}
+              rows={1}
+              maxLength={2000}
+              className={`w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[28px] py-1${state.pendingUpscale ? " opacity-50 cursor-default" : ""}`}
+            />
+            {state.inputText.length > 1500 && (
+              <span className="absolute right-0 bottom-0 text-xs text-muted-foreground pointer-events-none">
+                {state.inputText.length} / 2000
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Bottom: inline chips + send */}
@@ -544,7 +562,10 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
           {/* Batch count chip */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+              <button
+                title="Variants per generation"
+                className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
                 <span>x{state.batchSize}</span>
               </button>
             </DropdownMenuTrigger>
@@ -568,6 +589,13 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
           {/* Spacer */}
           <div className="flex-1" />
 
+          {/* Credit cost indicator */}
+          {!state.generating && canSend && (
+            <span className="text-xs text-muted-foreground mr-1">
+              {state.pendingUpscale ? "1 credit" : `${state.batchSize} ${state.batchSize === 1 ? "credit" : "credits"}`}
+            </span>
+          )}
+
           {/* Credit warning (inline, subtle) */}
           {canSend && usage && usage.remaining < state.batchSize && (
             <span className="text-[11px] text-amber-400 mr-1">
@@ -588,11 +616,12 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
             <button
               onClick={handleSend}
               disabled={!canSend}
+              title="Send (Enter)"
               className={`shrink-0 flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
                 canSend
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
                   : "bg-muted text-muted-foreground cursor-not-allowed"
-              }`}
+              }${cooldown && !state.generating ? " opacity-50" : ""}`}
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </button>

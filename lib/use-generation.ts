@@ -138,7 +138,9 @@ export function useGeneration() {
 
   const retrySingle = useCallback(
     async (index: number, params: GenerateParams) => {
+      abortRef.current?.abort();
       const controller = new AbortController();
+      abortRef.current = controller;
 
       setResults((prev) =>
         prev.map((r, i) =>
@@ -209,7 +211,9 @@ export function useGeneration() {
 
   const refineSingle = useCallback(
     async (index: number, params: GenerateParams) => {
+      abortRef.current?.abort();
       const controller = new AbortController();
+      abortRef.current = controller;
 
       setResults((prev) =>
         prev.map((r, i) =>

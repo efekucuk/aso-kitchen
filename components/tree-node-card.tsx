@@ -14,6 +14,7 @@ interface TreeNodeCardProps {
   tree: TreeNode[];
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
+  onRemoveBg?: (nodeId: string, resultIndex: number) => void;
   onExportSizes?: (nodeId: string, resultIndex: number, packId: string) => void;
   onUseAsSource?: (nodeId: string, resultIndex: number, thumbUrl: string) => void;
   onPreviewMockup?: (imageUrl: string) => void;
@@ -34,6 +35,7 @@ export function TreeNodeCard({
   tree,
   onUpscale,
   onRetry,
+  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onPreviewMockup,
@@ -93,6 +95,7 @@ export function TreeNodeCard({
         onUpscale ? (res) => onUpscale(node.id, i, res) : undefined
       }
       onRetry={onRetry ? () => onRetry(node.id, i) : undefined}
+      onRemoveBg={onRemoveBg ? () => onRemoveBg(node.id, i) : undefined}
       onExportSizes={
         onExportSizes
           ? (packId: string) => onExportSizes(node.id, i, packId)
