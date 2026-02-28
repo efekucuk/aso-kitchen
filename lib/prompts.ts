@@ -9,20 +9,20 @@ VISUAL STYLE:
 Create the icon as a polished, high-fidelity digital illustration rendered in a modern mobile icon style. Think of the quality bar set by icons from Supercell, Apple, Spotify, and Duolingo. Use smooth vector-like shapes with subtle depth — soft inner shadows, gentle highlights, and minimal gradients to create dimension without clutter. The illustration style should feel premium and contemporary, like something designed by a top San Francisco design studio in 2025.
 
 COMPOSITION RULES:
-The icon must be a single, perfectly square canvas with no rounded corners — the operating system applies its own corner rounding. The subject should fill approximately 70-85% of the canvas, centered, with balanced visual weight. There should be a single, unmistakable focal point — one hero element that reads instantly at 60x60 pixels. Avoid fine details, thin lines, or small elements that disappear at small sizes. Every shape should be bold and confident.
+The output must be a single 1024×1024 pixel opaque square image. The artwork must extend fully to all four edges — no margins, no internal rounded rectangle, no floating icon shape inside the canvas. The OS will apply its own corner mask, so the raw image must have sharp 90° corners. The subject should fill approximately 70-85% of the canvas, centered, with balanced visual weight. There should be a single, unmistakable focal point — one hero element that reads instantly at 60x60 pixels. Avoid fine details, thin lines, or small elements that disappear at small sizes. Every shape should be bold and confident.
 
 COLOR & LIGHTING:
 Use a vibrant, high-contrast color palette with no more than 3-4 dominant colors. Lighting should come from a consistent top-left source, creating soft depth with gentle shadows and highlights. Colors should be saturated and energetic but harmonious — no muddy tones, no washed-out pastels.
 
 STRICT PROHIBITIONS:
-Never include text, words, or letters in the icon unless the brand IS a single letter. Never use photographs or photorealistic rendering — only stylized illustration. Never add bezels, frames, device mockups, or UI chrome around the icon. The icon is the entire image — nothing outside it.
+Never include text, words, or letters in the icon unless the brand IS a single letter. Never use photographs or photorealistic rendering — only stylized illustration. Never add bezels, frames, device mockups, or UI chrome around the icon. Never draw a rounded rectangle, rounded square, or app-icon shape inside the image — the artwork must go edge-to-edge on the square canvas with NO internal border radius. The icon is the entire image — nothing outside it.
 
 BACKGROUND:
-The icon must fill the entire square canvas — the icon IS the complete image. Design an appropriate background as part of the icon (solid color, gradient, or scene) just like real App Store icons. Do not leave any empty, black, or transparent areas. Do not render a checkerboard pattern. The icon should look complete and ready to ship as-is.`;
+The icon must fill the entire 1024×1024 square canvas edge-to-edge — the icon IS the complete image. Design an appropriate background as part of the icon (solid color, gradient, or scene) just like real App Store icons. The image must be fully opaque with zero transparency. Do not leave any empty, black, or transparent areas. Do not render a checkerboard pattern. The icon should look complete and ready to ship to Apple as-is.`;
 
 // Compact preamble for Remix/LiveOps modes (source image present — keep prompt short
 // so the model can focus on the image input instead of failing on token overload)
-const ICON_EDIT_PREAMBLE = `Edit the attached app icon. Output a single square app icon that fills the entire canvas — the icon IS the whole image. Include a designed background as part of the icon, just like real App Store icons. No borders, no device mockups. Keep the same art style and quality as the original. CRITICAL: only modify what the user explicitly asks to change. Every other element — text, colors, shapes, background, composition, characters — must remain exactly as it appears in the original.`;
+const ICON_EDIT_PREAMBLE = `Edit the attached app icon. Output a single 1024×1024 opaque square image. The artwork must extend fully to all four edges with sharp 90° corners — do NOT draw a rounded rectangle or app-icon shape inside the canvas. The OS applies the corner mask. Include a designed background as part of the icon, just like real App Store icons. No borders, no device mockups, no internal rounded frame. Keep the same art style and quality as the original. CRITICAL: only modify what the user explicitly asks to change. Every other element — text, colors, shapes, background, composition, characters — must remain exactly as it appears in the original.`;
 
 export function buildRemixPrompt(userInstructions: string): string {
   return `${ICON_EDIT_PREAMBLE}
@@ -121,7 +121,7 @@ Category: ${genre}${resolvedStyle ? `\nStyle direction: ${resolvedStyle}` : ""}
 ${genreBlock}
 Design an icon that instantly communicates "${appName}" at a glance. Choose a single bold visual metaphor for what the app does — one hero element that captures the essence of the product. Make it vibrant, memorable, and unmistakably professional. The icon should feel like it was designed by a premium agency and polished to pixel perfection.
 
-The icon must fill the entire square canvas with a complete design including a background — ready to ship to the App Store as-is.`;
+The output must be a fully opaque 1024×1024 square image with artwork extending to all four edges — no internal rounded rectangle, no transparency. Ready to ship to the App Store as-is.`;
 }
 
 // ---------------------------------------------------------------------------
