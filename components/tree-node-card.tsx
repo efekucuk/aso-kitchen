@@ -140,7 +140,7 @@ export function TreeNodeCard({
             <div className="aspect-square rounded-xl border border-border bg-muted/20 flex items-center justify-center">
               <div className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                <span className="text-sm text-muted-foreground">Generating...</span>
+                <span className="text-sm text-muted-foreground">Cooking...</span>
               </div>
             </div>
           )}
@@ -204,7 +204,7 @@ export function TreeNodeCard({
           <div className="flex items-center justify-center py-8">
             <div className="flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span className="text-sm text-muted-foreground">Generating...</span>
+              <span className="text-sm text-muted-foreground">Cooking...</span>
             </div>
           </div>
         )}

@@ -117,7 +117,7 @@ export function ResultCard({
             <div className="flex flex-col items-center gap-2">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               <span className="text-xs text-muted-foreground font-medium">
-                Generating...{elapsed > 0 ? ` (${elapsed}s)` : ""}
+                Cooking...{elapsed > 0 ? ` (${elapsed}s)` : ""}
               </span>
             </div>
           </div>

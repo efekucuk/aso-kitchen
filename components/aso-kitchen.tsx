@@ -325,7 +325,7 @@ function ASOKitchenInner() {
           genre: params.genre,
         },
         results: [],
-        label: params.prompt?.slice(0, 50) || params.appName || "Generating...",
+        label: params.prompt?.slice(0, 50) || params.appName || "Cooking...",
         pinned: false,
         tree: earlySnapshots,
       };
