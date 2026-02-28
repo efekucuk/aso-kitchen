@@ -62,7 +62,6 @@ function ASOKitchenInner() {
     results: genResults,
     generating: genGenerating,
     error: genError,
-    removingBgIndex: genRemovingBgIndex,
   } = genHook;
 
   // Strip Stripe session_id / topup params from URL after checkout redirect
@@ -130,10 +129,6 @@ function ASOKitchenInner() {
     }
     dispatch({ type: "SET_ERROR", payload: genError });
   }, [genError, dispatch]);
-
-  useEffect(() => {
-    dispatch({ type: "SET_REMOVING_BG_INDEX", payload: genRemovingBgIndex });
-  }, [genRemovingBgIndex, dispatch]);
 
   const handleGenerate = useCallback(async () => {
     dispatch({ type: "SET_SHOW_PREVIEW", payload: false });
@@ -616,65 +611,6 @@ function ASOKitchenInner() {
     toast("Generation cancelled");
   }, [genHook, dispatch]);
 
-  // ── Remove Background ──
-  const [removingBgNodeId, setRemovingBgNodeId] = useState<string | null>(null);
-  const [removingBgResultIndex, setRemovingBgResultIndex] = useState<number | null>(null);
-
-  const handleRemoveBg = useCallback(
-    async (nodeId: string, resultIndex: number) => {
-      const node = state.tree.find((n) => n.id === nodeId);
-      const result = node?.results[resultIndex];
-      if (!result?.imageUrl) return;
-
-      setRemovingBgNodeId(nodeId);
-      setRemovingBgResultIndex(resultIndex);
-
-      try {
-        const res = await fetch("/api/remove-bg", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageUrl: result.imageUrl }),
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Background removal failed");
-
-        // Update the tree node result with the new bg-removed image URL
-        const updatedResults = node!.results.map((r, i) =>
-          i === resultIndex ? { ...r, imageUrl: data.imageUrl as string } : r
-        );
-        dispatch({
-          type: "TREE_UPDATE_NODE",
-          payload: { id: nodeId, updates: { results: updatedResults } },
-        });
-
-        // Persist updated tree to history
-        const historyId = state.activeHistoryId;
-        if (historyId) {
-          const updatedTree = state.tree.map((n) =>
-            n.id === nodeId ? { ...n, results: updatedResults } : n
-          );
-          const treeSnapshots = treeToSnapshots(updatedTree);
-          const leafResults = collectLeafHistoryResults(updatedTree);
-          updateHistoryItem(historyId, (prev) => ({
-            ...prev,
-            results: leafResults.length > 0 ? leafResults : prev.results,
-            tree: treeSnapshots,
-          }));
-        }
-
-        toast.success("Background removed");
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to remove background";
-        toast.error(message);
-      } finally {
-        setRemovingBgNodeId(null);
-        setRemovingBgResultIndex(null);
-      }
-    },
-    [state.tree, state.activeHistoryId, dispatch, updateHistoryItem]
-  );
-
   const handleUseAsSource = useCallback(
     (nodeId: string, resultIndex: number, thumbUrl: string) => {
       dispatch({ type: "CLEAR_ATTACHMENT" });
@@ -983,15 +919,12 @@ function ASOKitchenInner() {
             onCancel={handleCancel}
             onUpscale={handleUpscale}
             onRetry={handleRetry}
-            onRemoveBg={handleRemoveBg}
             onExportSizes={handleExportSizes}
             onUseAsSource={handleUseAsSource}
             onDownloadAll={handleDownloadAll}
             onQuickAction={handleQuickAction}
             onSelectHistory={handleSelectHistory}
             recentHistory={history.slice(0, 6)}
-            removingBgNodeId={removingBgNodeId}
-            removingBgIndex={removingBgResultIndex}
           />
         </SidebarInset>
       </div>

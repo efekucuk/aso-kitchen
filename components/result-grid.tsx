@@ -12,7 +12,6 @@ interface ResultGridProps {
   onRetry?: (index: number) => void;
   onExportSizes?: (index: number, packId: string) => void;
   onDownloadAll?: () => void;
-  removingBgIndex?: number | null;
 }
 
 export function ResultGrid({
@@ -21,7 +20,6 @@ export function ResultGrid({
   onRetry,
   onExportSizes,
   onDownloadAll,
-  removingBgIndex,
 }: ResultGridProps) {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
@@ -65,7 +63,6 @@ export function ResultGrid({
             onUpscale={onUpscale ? (res) => onUpscale(i, res) : undefined}
             onRetry={onRetry ? () => onRetry(i) : undefined}
             onExportSizes={onExportSizes ? (packId: string) => onExportSizes(i, packId) : undefined}
-            removingBg={removingBgIndex === i}
           />
         ))}
       </div>

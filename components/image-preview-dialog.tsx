@@ -50,14 +50,16 @@ export function ImagePreviewDialog({
         </DialogClose>
         {imageUrl && (
           <div className="space-y-3">
-            <div className="relative icon-squircle">
-              <img
-                src={imageUrl}
-                alt="Generated icon preview"
-                className="w-full"
-              />
+            <div className="relative">
+              <div className="icon-squircle">
+                <img
+                  src={imageUrl}
+                  alt="Generated icon preview"
+                  className="w-full"
+                />
+              </div>
               {resolution && (
-                <div className="absolute top-2 right-2">
+                <div className="absolute top-3 right-3 z-10">
                   <Badge
                     variant="secondary"
                     className="bg-black/60 backdrop-blur-sm border-0 text-xs text-white/80 px-1.5 py-0"

@@ -20,13 +20,10 @@ interface GenerationTreeProps {
   generating?: boolean;
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
-  onRemoveBg?: (nodeId: string, resultIndex: number) => void;
   onExportSizes?: (nodeId: string, resultIndex: number, packId: string) => void;
   onUseAsSource?: (nodeId: string, resultIndex: number, thumbUrl: string) => void;
   onPreviewMockup?: (imageUrl: string) => void;
   onDownloadAll?: (nodeId: string) => void;
-  removingBgNodeId?: string | null;
-  removingBgIndex?: number | null;
 }
 
 export function GenerationTree({
@@ -34,13 +31,10 @@ export function GenerationTree({
   generating,
   onUpscale,
   onRetry,
-  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onPreviewMockup,
   onDownloadAll,
-  removingBgNodeId,
-  removingBgIndex,
 }: GenerationTreeProps) {
   const endRef = useRef<HTMLDivElement>(null);
   const [, dispatch] = useWorkspace();
@@ -181,13 +175,10 @@ export function GenerationTree({
                 generating={generating}
                 onUpscale={onUpscale}
                 onRetry={onRetry}
-                onRemoveBg={onRemoveBg}
                 onExportSizes={onExportSizes}
                 onUseAsSource={onUseAsSource}
                 onPreviewMockup={onPreviewMockup}
                 onDownloadAll={onDownloadAll}
-                removingBgNodeId={removingBgNodeId}
-                removingBgIndex={removingBgIndex}
               />
             </div>
           );

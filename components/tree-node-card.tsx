@@ -15,13 +15,10 @@ interface TreeNodeCardProps {
   generating?: boolean;
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
-  onRemoveBg?: (nodeId: string, resultIndex: number) => void;
   onExportSizes?: (nodeId: string, resultIndex: number, packId: string) => void;
   onUseAsSource?: (nodeId: string, resultIndex: number, thumbUrl: string) => void;
   onPreviewMockup?: (imageUrl: string) => void;
   onDownloadAll?: (nodeId: string) => void;
-  removingBgNodeId?: string | null;
-  removingBgIndex?: number | null;
 }
 
 const MODE_LABELS: Record<string, string> = {
@@ -37,13 +34,10 @@ export function TreeNodeCard({
   generating,
   onUpscale,
   onRetry,
-  onRemoveBg,
   onExportSizes,
   onUseAsSource,
   onPreviewMockup,
   onDownloadAll,
-  removingBgNodeId,
-  removingBgIndex,
 }: TreeNodeCardProps) {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -98,7 +92,6 @@ export function TreeNodeCard({
         onUpscale ? (res) => onUpscale(node.id, i, res) : undefined
       }
       onRetry={onRetry ? () => onRetry(node.id, i) : undefined}
-      onRemoveBg={onRemoveBg ? () => onRemoveBg(node.id, i) : undefined}
       onExportSizes={
         onExportSizes
           ? (packId: string) => onExportSizes(node.id, i, packId)
@@ -113,9 +106,6 @@ export function TreeNodeCard({
         onPreviewMockup && result.imageUrl
           ? () => onPreviewMockup(result.imageUrl!)
           : undefined
-      }
-      removingBg={
-        removingBgNodeId === node.id && removingBgIndex === i
       }
     />
   ));
