@@ -669,26 +669,16 @@ function ASOKitchenInner() {
     [state.activeHistoryId, deleteFromHistory, dispatch, genHook]
   );
 
-  // Keyboard shortcuts
-  const handleGenerateRef = useRef(handleGenerate);
-  useEffect(() => {
-    handleGenerateRef.current = handleGenerate;
-  });
-
+  // Escape to cancel generation
   const handleCancelRef = useRef(handleCancel);
   useEffect(() => {
     handleCancelRef.current = handleCancel;
   });
 
   useEffect(() => {
+    if (!state.generating) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      const meta = e.metaKey || e.ctrlKey;
-      if (meta && e.key === "n") {
-        e.preventDefault();
-        if (!state.generating) handleNewGeneration();
-      }
-      // Escape to cancel — only when generating and no dialog/popover is open
-      if (e.key === "Escape" && state.generating) {
+      if (e.key === "Escape") {
         const active = document.activeElement;
         const isInDialog =
           active?.closest("[role='dialog']") ||
@@ -701,7 +691,7 @@ function ASOKitchenInner() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleNewGeneration, state.generating]);
+  }, [state.generating]);
 
   // Resume in-progress generations after page refresh
   const pendingCheckedRef = useRef(false);
