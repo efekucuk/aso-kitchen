@@ -134,7 +134,7 @@ export function WelcomeScreen({
                   <button
                     key={item.id}
                     onClick={() => onSelectHistory(item.id)}
-                    className="h-12 w-12 rounded-lg border border-border overflow-hidden checkerboard hover:ring-2 hover:ring-ring transition-shadow"
+                    className="h-12 w-12 icon-squircle bg-muted/30 hover:ring-2 hover:ring-ring transition-shadow"
                   >
                     {thumb && (
                       <img

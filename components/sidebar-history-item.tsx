@@ -102,7 +102,7 @@ export function SidebarHistoryItem({
         }`}
       >
         {/* Thumbnail */}
-        <div className="h-8 w-8 shrink-0 rounded-md overflow-hidden bg-muted checkerboard">
+        <div className="h-8 w-8 shrink-0 icon-squircle bg-muted">
           {thumbnail && (
             <img
               src={thumbnail}

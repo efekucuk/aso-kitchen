@@ -25,7 +25,7 @@ export function CompareStrip({ source, onDismiss }: CompareStripProps) {
           className="overflow-hidden"
         >
           <div className="flex items-center gap-3 px-6 py-3 border-b border-border bg-card/30">
-            <div className="h-16 w-16 shrink-0 rounded-lg border border-border overflow-hidden checkerboard">
+            <div className="h-16 w-16 shrink-0 icon-squircle bg-muted/30">
               <img
                 src={source.imageUrl}
                 alt={source.label}
