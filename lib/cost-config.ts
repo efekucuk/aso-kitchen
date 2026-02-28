@@ -65,9 +65,9 @@ export const PLAN_DISPLAY = {
       "All seasonal themes",
       "Unlimited history",
       "Credit top-ups from $5",
-      "API access (60 req/min)",
+      "API access (coming soon)",
     ],
-    extraVsPro: ["+125 more credits/month", "API access for automation"],
+    extraVsPro: ["+125 more credits/month", "API access (coming soon)"],
   },
 } as const;
 

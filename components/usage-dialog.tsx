@@ -89,7 +89,7 @@ function PlanCard({
   return (
     <div
       className={cn(
-        "rounded-lg border p-4 space-y-3 flex-1",
+        "rounded-lg border p-4 flex flex-col flex-1 min-w-0",
         popular ? "border-primary" : "border-border"
       )}
     >
@@ -101,7 +101,7 @@ function PlanCard({
           </Badge>
         )}
       </div>
-      <div className="flex items-baseline gap-1.5">
+      <div className="flex items-baseline gap-1.5 mt-3">
         <span className="text-2xl font-bold">
           ${price.toFixed(price % 1 === 0 ? 0 : 2)}
         </span>
@@ -112,7 +112,7 @@ function PlanCard({
           </span>
         )}
       </div>
-      <ul className="space-y-1.5">
+      <ul className="space-y-1.5 mt-3 flex-1">
         {plan.features.map((f) => (
           <li key={f} className="flex items-start gap-2 text-xs text-muted-foreground">
             <Check className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />
@@ -122,7 +122,7 @@ function PlanCard({
       </ul>
       <Button
         size="sm"
-        className="w-full"
+        className="w-full mt-3"
         onClick={onUpgrade}
         disabled={loading}
       >
@@ -442,7 +442,7 @@ export function UsageDialog({ open, onOpenChange, outOfCredits }: UsageDialogPro
                   </Badge>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <PlanCard
                     plan={PLAN_DISPLAY.pro}
                     yearly={yearly}
