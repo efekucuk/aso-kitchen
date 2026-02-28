@@ -116,7 +116,7 @@ export function ResultCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: index * 0.1, duration: 0.3 }}
       >
-        <div className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted/30">
+        <div className="relative aspect-square icon-squircle bg-muted/30">
           <Skeleton className="h-full w-full" />
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex flex-col items-center gap-2">
@@ -166,7 +166,7 @@ export function ResultCard({
       transition={{ delay: index * 0.1, duration: 0.3 }}
       className="group relative"
     >
-      <div className="relative aspect-square overflow-hidden rounded-xl border border-border checkerboard">
+      <div className="relative aspect-square icon-squircle bg-muted/30">
         {!imgLoaded && <Skeleton className="absolute inset-0" />}
         {result.imageUrl && (
           <img

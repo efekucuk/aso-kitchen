@@ -104,6 +104,12 @@
   background-color: #1a1a1a;
 }
 
+/* iOS squircle mask for app icon previews — approximates Apple's continuous curvature */
+.icon-squircle {
+  border-radius: 22.37%;
+  overflow: hidden;
+}
+
 /* Login page animated blobs */
 @keyframes blob1 {
   0%, 100% { transform: translate(0, 0) scale(1); }
