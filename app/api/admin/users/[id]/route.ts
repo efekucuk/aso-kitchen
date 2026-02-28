@@ -100,11 +100,42 @@ export async function GET(
         try { input = JSON.parse(input); } catch { input = null; }
       }
       const inputObj = input as Record<string, unknown> | null;
+
+      // Build a descriptive summary from available input fields
+      let description: string | null = null;
+      if (inputObj) {
+        const prompt = inputObj.prompt as string | undefined;
+        const appName = inputObj.appName as string | undefined;
+        const theme = inputObj.theme as string | undefined;
+        const imageUrl = inputObj.imageUrl || inputObj.sourceImageUrl;
+
+        if (prompt) {
+          description = prompt;
+        } else if (appName && theme) {
+          description = `${appName} — ${theme} theme`;
+        } else if (appName && imageUrl) {
+          description = `Remix: ${appName}`;
+        } else if (appName) {
+          description = appName;
+        } else if (theme) {
+          const labels: Record<string, string> = {
+            holiday: "Holiday", halloween: "Halloween", valentines: "Valentine's",
+            summer: "Summer", newyear: "New Year", stpatricks: "St. Patrick's",
+            easter: "Easter", backtoschool: "Back to School", thanksgiving: "Thanksgiving",
+            worldcup: "World Cup", lunar: "Lunar New Year", blackfriday: "Black Friday",
+            anniversary: "Anniversary",
+          };
+          description = `${labels[theme] || theme} theme`;
+        } else if (imageUrl) {
+          description = "Image remix";
+        }
+      }
+
       return {
         ...gen,
-        input: undefined, // Don't leak full input to client
+        input: undefined,
         images: resultsByGen.get(gen.id) || [],
-        prompt: (inputObj?.prompt as string) || null,
+        prompt: description,
       };
     });
 
