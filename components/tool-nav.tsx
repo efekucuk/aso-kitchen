@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, Monitor, FileText } from "lucide-react";
+import { Sparkles, Monitor, FileText, Code2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from "@/lib/workspace-context";
 
@@ -8,6 +8,7 @@ const TOOLS = [
   { id: "icons" as const, label: "Icons", icon: Sparkles, soon: false },
   { id: "screenshots" as const, label: "Screenshots", icon: Monitor, soon: true },
   { id: "description" as const, label: "Description", icon: FileText, soon: true },
+  { id: "api" as const, label: "API", icon: Code2, soon: true },
 ];
 
 export function ToolNav() {
@@ -32,7 +33,7 @@ export function ToolNav() {
           <span className="flex-1 text-left">{tool.label}</span>
           {tool.soon && (
             <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-normal">
-              Soon
+              Coming Soon
             </Badge>
           )}
         </button>

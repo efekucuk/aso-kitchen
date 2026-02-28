@@ -36,12 +36,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         token.plan = dbUser?.plan ?? "free";
       }
+
+      // Check admin status on every JWT refresh
+      const adminEmails = (process.env.ADMIN_EMAILS || "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+      token.isAdmin = !!token.email && adminEmails.includes(token.email.toLowerCase());
+
       return token;
     },
     async session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = token.id as string;
         (session.user as unknown as Record<string, unknown>).plan = token.plan as string;
+        session.user.isAdmin = !!token.isAdmin;
       }
       return session;
     },

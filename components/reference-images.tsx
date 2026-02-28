@@ -15,8 +15,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Plus, Link, Upload, Loader2, X } from "lucide-react";
+import { Plus, Link, Upload, Loader2, X, Clock } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useSession } from "next-auth/react";
+import { addToRefCache, loadRefCache } from "@/lib/ref-image-cache";
 
 export interface ReferenceImage {
   url: string;
@@ -31,7 +33,8 @@ interface ReferenceImagesProps {
 const MAX_REFERENCES = 3;
 
 export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
-  const [addMode, setAddMode] = useState<"url" | "upload" | null>(null);
+  const { data: session } = useSession();
+  const [addMode, setAddMode] = useState<"url" | "upload" | "recent" | null>(null);
   const [urlInput, setUrlInput] = useState("");
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +52,9 @@ export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to fetch");
 
-      onChange([...images, { url: data.icon, label: data.name }]);
+      const newRef = { url: data.icon, label: data.name };
+      onChange([...images, newRef]);
+      addToRefCache(newRef, session?.user?.id);
       setUrlInput("");
       setAddMode(null);
     } catch (err) {
@@ -69,7 +74,9 @@ export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
       const reader = new FileReader();
       reader.onload = (e) => {
         const dataUrl = e.target?.result as string;
-        onChange([...images, { url: dataUrl, label: file.name }]);
+        const newRef = { url: dataUrl, label: file.name };
+        onChange([...images, newRef]);
+        addToRefCache(newRef, session?.user?.id);
         setAddMode(null);
       };
       reader.readAsDataURL(file);
@@ -87,9 +94,9 @@ export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-foreground">
-          Reference Images
+          Style References
           <span className="text-muted-foreground font-normal ml-1.5">
-            (optional)
+            (optional, for style inspiration)
           </span>
         </label>
         {canAdd && (
@@ -112,6 +119,12 @@ export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
                 <Upload className="h-3.5 w-3.5 mr-2" />
                 Upload Image
               </DropdownMenuItem>
+              {loadRefCache(session?.user?.id).length > 0 && (
+                <DropdownMenuItem onClick={() => { setAddMode("recent"); setError(null); }}>
+                  <Clock className="h-3.5 w-3.5 mr-2" />
+                  Recent
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -149,6 +162,41 @@ export function ReferenceImages({ images, onChange }: ReferenceImagesProps) {
                   "Fetch"
                 )}
               </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {addMode === "recent" && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {loadRefCache(session?.user?.id).map((cached, i) => (
+                <button
+                  key={`cached-${i}`}
+                  type="button"
+                  onClick={() => {
+                    onChange([...images, { url: cached.url, label: cached.label }]);
+                    setAddMode(null);
+                  }}
+                  className="h-10 w-10 rounded-lg border border-border overflow-hidden hover:ring-2 hover:ring-ring transition-shadow"
+                  title={cached.label || "Recent image"}
+                >
+                  <img src={cached.url} alt={cached.label || ""} className="h-full w-full object-cover" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setAddMode(null)}
+                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3 w-3" />
+              </button>
             </div>
           </motion.div>
         )}

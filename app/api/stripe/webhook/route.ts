@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, priceIdToPlan, planToCredits } from "@/lib/stripe";
 import { db } from "@/lib/db";
-import { users, subscriptions, creditBalances, creditTransactions } from "@/lib/db/schema";
+import { users, subscriptions, creditBalances, creditTransactions, processedWebhookEvents } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 
 // Use loose types for Stripe objects since the SDK types may vary between versions
@@ -27,6 +27,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
+  // Idempotency: skip if this event was already processed
+  const existing = await db.query.processedWebhookEvents.findFirst({
+    where: eq(processedWebhookEvents.stripeEventId, event.id as string),
+  });
+  if (existing) {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+
   try {
     switch (event.type) {
       case "checkout.session.completed":
@@ -45,6 +53,12 @@ export async function POST(request: NextRequest) {
         await handleInvoicePaymentFailed(event.data.object);
         break;
     }
+
+    // Mark event as processed
+    await db.insert(processedWebhookEvents).values({
+      stripeEventId: event.id as string,
+      eventType: event.type as string,
+    }).onConflictDoNothing();
   } catch (error) {
     console.error(`Webhook handler error for ${event.type}:`, error);
     // Return 200 to acknowledge receipt even if handler fails
@@ -166,11 +180,17 @@ async function handleSubscriptionUpdated(subscription: any) {
       ? new Date(subscription.current_period_end * 1000)
       : undefined;
 
+    const cancelAtPeriodEnd = subscription.cancel_at_period_end === true;
+
     await db
       .update(subscriptions)
       .set({
         plan,
-        status: subscription.status === "active" ? "active" : "past_due",
+        status: cancelAtPeriodEnd
+          ? "canceling"
+          : subscription.status === "active"
+          ? "active"
+          : "past_due",
         ...(periodStart && { currentPeriodStart: periodStart }),
         ...(periodEnd && { currentPeriodEnd: periodEnd }),
         updatedAt: new Date(),
@@ -201,13 +221,12 @@ async function handleSubscriptionDeleted(subscription: any) {
     .set({ status: "canceled", updatedAt: new Date() })
     .where(eq(subscriptions.stripeSubscriptionId, subscription.id));
 
-  // Reset to free credits
+  // Reset to free credits — keep bonus credits (user paid for those)
   await db
     .update(creditBalances)
     .set({
       monthlyCredits: 10,
       monthlyUsed: 0,
-      bonusCredits: 0,
       cycleResetAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     })
     .where(eq(creditBalances.userId, userId));

@@ -10,24 +10,18 @@ interface ResultGridProps {
   results: GenerationResult[];
   onUpscale?: (index: number, resolution: Resolution) => void;
   onRetry?: (index: number) => void;
-  onRemoveBg?: (index: number) => void;
   onExportSizes?: (index: number, packId: string) => void;
-  onInlineRefine?: (index: number, instructions: string) => void;
   onDownloadAll?: () => void;
   removingBgIndex?: number | null;
-  refiningIndex?: number | null;
 }
 
 export function ResultGrid({
   results,
   onUpscale,
   onRetry,
-  onRemoveBg,
   onExportSizes,
-  onInlineRefine,
   onDownloadAll,
   removingBgIndex,
-  refiningIndex,
 }: ResultGridProps) {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
@@ -70,11 +64,8 @@ export function ResultGrid({
             onPreview={() => setPreviewIndex(i)}
             onUpscale={onUpscale ? (res) => onUpscale(i, res) : undefined}
             onRetry={onRetry ? () => onRetry(i) : undefined}
-            onRemoveBg={onRemoveBg ? () => onRemoveBg(i) : undefined}
             onExportSizes={onExportSizes ? (packId: string) => onExportSizes(i, packId) : undefined}
-            onInlineRefine={onInlineRefine ? (instructions: string) => onInlineRefine(i, instructions) : undefined}
             removingBg={removingBgIndex === i}
-            isRefining={refiningIndex === i}
           />
         ))}
       </div>
@@ -82,14 +73,6 @@ export function ResultGrid({
         imageUrl={previewResult?.imageUrl ?? null}
         resolution={previewResult?.resolution}
         onClose={() => setPreviewIndex(null)}
-        onUpscale={
-          onUpscale && previewIndex !== null
-            ? (res) => {
-                onUpscale(previewIndex, res);
-                setPreviewIndex(null);
-              }
-            : undefined
-        }
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createPrediction, PredictionResult } from "@/lib/replicate";
 import {
   buildRemixPrompt,
@@ -12,12 +12,13 @@ import { validateGenerateRequest } from "@/lib/validation";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { checkCredits, deductCredits } from "@/lib/credits";
 import { checkRateLimit } from "@/lib/rate-limit-redis";
+import { isGenerationBlocked } from "@/lib/killswitch";
+import { recordGenerationOutcome, recordGenerationError } from "@/lib/circuit-breaker";
 import { apiError, ErrorCode } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
-import { uploadImageFromUrl } from "@/lib/r2";
-import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { uploadImageFromUrl, getPresignedUrl } from "@/lib/r2";
+import { eq, and, gte, inArray, isNull } from "drizzle-orm";
 
 export async function POST(request: NextRequest) {
   // --- Auth ---
@@ -32,6 +33,15 @@ export async function POST(request: NextRequest) {
     res.headers.set("X-RateLimit-Remaining", String(rl.remaining));
     res.headers.set("X-RateLimit-Reset", String(rl.resetAt));
     return res;
+  }
+
+  // --- Kill switch ---
+  const killCheck = await isGenerationBlocked(plan);
+  if (killCheck.blocked) {
+    return NextResponse.json(
+      { error: killCheck.reason, code: "SERVICE_UNAVAILABLE" },
+      { status: 503 }
+    );
   }
 
   // --- Parse & validate ---
@@ -60,6 +70,8 @@ export async function POST(request: NextRequest) {
     resolution: rawResolution,
     brandColors,
     referenceImages: rawReferenceImages,
+    parentGenerationId: rawParentGenId,
+    parentResultIndex: rawParentResultIdx,
   } = body as Record<string, unknown>;
 
   const size = batchSize as number;
@@ -71,6 +83,30 @@ export async function POST(request: NextRequest) {
       ErrorCode.INSUFFICIENT_CREDITS,
       `Not enough credits. You need ${size} but have ${creditCheck.remaining}.`,
       402
+    );
+  }
+
+  // --- Concurrent generation guard ---
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+  const inProgress = await db
+    .select({ id: generationResults.id })
+    .from(generationResults)
+    .innerJoin(generations, eq(generationResults.generationId, generations.id))
+    .where(
+      and(
+        eq(generations.userId, userId),
+        isNull(generationResults.completedAt),
+        inArray(generationResults.status, ["starting", "processing"]),
+        gte(generations.createdAt, tenMinutesAgo)
+      )
+    )
+    .limit(1);
+
+  if (inProgress.length > 0) {
+    return apiError(
+      ErrorCode.RATE_LIMITED,
+      "You already have a generation in progress. Please wait for it to finish or cancel it.",
+      429
     );
   }
 
@@ -114,6 +150,10 @@ export async function POST(request: NextRequest) {
       ? buildReferenceInstruction(referenceImages.length)
       : "";
 
+    // Validate parent generation ID (must belong to same user if provided)
+    const parentGenerationId = typeof rawParentGenId === "string" ? rawParentGenId : null;
+    const parentResultIndex = typeof rawParentResultIdx === "number" ? rawParentResultIdx : null;
+
     // Create generation record in DB
     const [generation] = await db.insert(generations).values({
       userId,
@@ -121,6 +161,8 @@ export async function POST(request: NextRequest) {
       tool: "icons",
       status: "processing",
       creditsCost: 0, // Will update after
+      parentGenerationId,
+      parentResultIndex,
       input: {
         batchSize: size,
         resolution,
@@ -150,17 +192,25 @@ export async function POST(request: NextRequest) {
 
     const results = await Promise.all(promises);
 
+    // Record outcome for circuit breaker (fire-and-forget)
+    recordGenerationOutcome(results).catch(() => {});
+
     // Upload succeeded images to R2 (Replicate CDN URLs expire)
+    // Store R2 keys in DB, return presigned URLs to client
+    const r2Keys: (string | null)[] = new Array(results.length).fill(null);
     for (let i = 0; i < results.length; i++) {
       if (results[i].status === "succeeded" && results[i].imageUrl) {
         try {
-          const r2Url = await uploadImageFromUrl(
+          const r2Key = await uploadImageFromUrl(
             results[i].imageUrl!,
             userId,
             generation.id,
             i
           );
-          results[i] = { ...results[i], imageUrl: r2Url };
+          r2Keys[i] = r2Key;
+          // Return presigned URL to client for immediate display
+          const signedUrl = await getPresignedUrl(r2Key);
+          results[i] = { ...results[i], imageUrl: signedUrl };
         } catch (err) {
           console.error(`R2 upload failed for result ${i}:`, err);
           // Keep Replicate URL as fallback
@@ -168,10 +218,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Count succeeded images and deduct credits
+    // Only charge for succeeded predictions — pending ones will be billed when polled
     const succeededCount = results.filter((r) => r.status === "succeeded").length;
-    const pendingCount = results.filter((r) => r.status !== "succeeded" && r.status !== "failed").length;
-    const totalCredits = succeededCount + pendingCount; // Charge for pending (will refund if failed)
+    const totalCredits = succeededCount;
 
     if (totalCredits > 0) {
       const deducted = await deductCredits(userId, totalCredits, generation.id);
@@ -192,12 +241,12 @@ export async function POST(request: NextRequest) {
       // Non-critical: best-effort update
     });
 
-    // Insert generation results
-    const resultInserts = results.map((r) => ({
+    // Insert generation results — store R2 keys (not signed URLs) in DB
+    const resultInserts = results.map((r, i) => ({
       generationId: generation.id,
       predictionId: r.predictionId || null,
       status: r.status as "starting" | "processing" | "succeeded" | "failed",
-      imageUrl: r.imageUrl || null,
+      imageUrl: r2Keys[i] || r.imageUrl || null,
       replicateUrl: r.imageUrl || null,
       resolution,
     }));
@@ -214,12 +263,14 @@ export async function POST(request: NextRequest) {
       creditsDeducted: totalCredits,
     });
   } catch (error) {
+    // Record error for circuit breaker (fire-and-forget)
+    recordGenerationError().catch(() => {});
     console.error("Generate error:", error);
-    const message =
-      error instanceof Error ? error.message : "Generation failed";
-    if (message.includes("timed out") || message.includes("timeout")) {
-      return apiError(ErrorCode.MODEL_TIMEOUT, message, 504);
+    const rawMessage =
+      error instanceof Error ? error.message : "";
+    if (rawMessage.includes("timed out") || rawMessage.includes("timeout")) {
+      return apiError(ErrorCode.MODEL_TIMEOUT, "The AI model timed out. Please try again or reduce batch size.", 504);
     }
-    return apiError(ErrorCode.MODEL_ERROR, message, 500);
+    return apiError(ErrorCode.MODEL_ERROR, "Generation failed. Please try again.", 500);
   }
 }

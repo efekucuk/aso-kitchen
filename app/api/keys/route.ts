@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { generateApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys";
 import { apiError, ErrorCode } from "@/lib/errors";
 
@@ -8,6 +9,11 @@ export async function GET() {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId, plan } = authResult;
+
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
 
   if (plan !== "studio") {
     return apiError(ErrorCode.FORBIDDEN, "API keys are only available on the Studio plan.", 403);
@@ -22,6 +28,11 @@ export async function POST(request: NextRequest) {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId, plan } = authResult;
+
+  const rl2 = await checkGeneralRateLimit(userId);
+  if (!rl2.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
 
   if (plan !== "studio") {
     return apiError(ErrorCode.FORBIDDEN, "API keys are only available on the Studio plan.", 403);
@@ -53,6 +64,11 @@ export async function DELETE(request: NextRequest) {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl3 = await checkGeneralRateLimit(userId);
+  if (!rl3.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
 
   const { searchParams } = new URL(request.url);
   const keyId = searchParams.get("id");

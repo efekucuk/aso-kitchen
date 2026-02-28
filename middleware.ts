@@ -34,11 +34,20 @@ function validateOrigin(request: NextRequest): boolean {
 
   const allowedOrigins = [
     process.env.NEXTAUTH_URL,
-    "https://asokitchen.com",
-    "https://www.asokitchen.com",
+    "https://aso.kitchen",
+    "https://www.aso.kitchen",
   ].filter(Boolean);
 
   return allowedOrigins.some((allowed) => origin === allowed);
+}
+
+function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const adminEmails = (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return adminEmails.includes(email.toLowerCase());
 }
 
 export default auth((req) => {
@@ -46,6 +55,35 @@ export default auth((req) => {
 
   // Allow public paths
   if (isPublic(pathname)) {
+    return addSecurityHeaders(NextResponse.next());
+  }
+
+  // Admin routes: require admin email
+  if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {
+    if (!req.auth?.user) {
+      if (pathname.startsWith("/api/admin")) {
+        return addSecurityHeaders(
+          NextResponse.json(
+            { error: "Unauthorized", code: "UNAUTHORIZED" },
+            { status: 401 }
+          )
+        );
+      }
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+
+    if (!isAdminEmail(req.auth.user.email)) {
+      if (pathname.startsWith("/api/admin")) {
+        return addSecurityHeaders(
+          NextResponse.json(
+            { error: "Admin access required.", code: "FORBIDDEN" },
+            { status: 403 }
+          )
+        );
+      }
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+
     return addSecurityHeaders(NextResponse.next());
   }
 
@@ -102,6 +140,8 @@ export default auth((req) => {
 
   return addSecurityHeaders(NextResponse.next());
 });
+
+export const runtime = "nodejs";
 
 export const config = {
   matcher: [

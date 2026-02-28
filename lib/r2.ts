@@ -2,7 +2,9 @@ import {
   S3Client,
   PutObjectCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const s3 = new S3Client({
   region: "auto",
@@ -29,8 +31,90 @@ function generateKey(
 }
 
 /**
+ * Extract the R2 object key from a stored value.
+ * Handles both legacy full public URLs and raw keys.
+ */
+export function extractR2Key(value: string): string | null {
+  if (!value) return null;
+
+  // Already a raw key (starts with "generations/")
+  if (value.startsWith("generations/")) return value;
+
+  // Legacy full public URL: https://pub-xxx.r2.dev/generations/...
+  if (PUBLIC_URL && value.startsWith(PUBLIC_URL)) {
+    return value.slice(PUBLIC_URL.length + 1); // +1 for the /
+  }
+
+  // Presigned URL from R2 endpoint: https://<account>.r2.cloudflarestorage.com/<bucket>/generations/...
+  const r2Endpoint = process.env.R2_ENDPOINT || "";
+  if (r2Endpoint && value.includes(".r2.cloudflarestorage.com")) {
+    try {
+      const parsed = new URL(value);
+      // pathname: /<bucket>/generations/userId/genId/0.png
+      const path = parsed.pathname;
+      const bucketPrefix = `/${BUCKET}/`;
+      if (path.startsWith(bucketPrefix)) {
+        return path.slice(bucketPrefix.length);
+      }
+    } catch {
+      // Not a valid URL
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Generate a presigned GET URL for an R2 object.
+ * Accepts either a raw key or a legacy public URL.
+ */
+export async function getPresignedUrl(
+  keyOrUrl: string,
+  expiresIn: number = 3600
+): Promise<string> {
+  const key = extractR2Key(keyOrUrl);
+  if (!key) return keyOrUrl; // Not an R2 URL, return as-is (e.g. Replicate CDN)
+
+  const command = new GetObjectCommand({
+    Bucket: BUCKET,
+    Key: key,
+  });
+
+  return getSignedUrl(s3, command, { expiresIn });
+}
+
+/**
+ * Batch-sign multiple R2 keys/URLs. Non-R2 URLs pass through unchanged.
+ */
+export async function getPresignedUrls(
+  keysOrUrls: string[],
+  expiresIn: number = 3600
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const signingPromises: Promise<void>[] = [];
+
+  for (const keyOrUrl of keysOrUrls) {
+    const r2Key = extractR2Key(keyOrUrl);
+    if (!r2Key) {
+      // Not an R2 URL — pass through unchanged
+      result.set(keyOrUrl, keyOrUrl);
+      continue;
+    }
+
+    signingPromises.push(
+      getPresignedUrl(keyOrUrl, expiresIn).then((signed) => {
+        result.set(keyOrUrl, signed);
+      })
+    );
+  }
+
+  await Promise.all(signingPromises);
+  return result;
+}
+
+/**
  * Upload an image from a URL to R2. Fetches the image, then puts it in R2.
- * Returns the public R2 URL.
+ * Returns the R2 object key (not a public URL).
  */
 export async function uploadImageFromUrl(
   imageUrl: string,
@@ -55,17 +139,18 @@ export async function uploadImageFromUrl(
       Key: key,
       Body: buffer,
       ContentType: contentType,
-      CacheControl: "public, max-age=31536000, immutable",
+      CacheControl: "private, max-age=31536000, immutable",
     })
   );
 
-  return `${PUBLIC_URL}/${key}`;
+  return key;
 }
 
 /**
- * Delete an image from R2.
+ * Delete an image from R2. Accepts either a raw key or a legacy public URL.
  */
-export async function deleteImage(key: string): Promise<void> {
+export async function deleteImage(keyOrUrl: string): Promise<void> {
+  const key = extractR2Key(keyOrUrl) || keyOrUrl;
   await s3.send(
     new DeleteObjectCommand({
       Bucket: BUCKET,
@@ -75,7 +160,7 @@ export async function deleteImage(key: string): Promise<void> {
 }
 
 /**
- * Upload a raw buffer to R2.
+ * Upload a raw buffer to R2. Returns the R2 object key (not a public URL).
  */
 export async function uploadBuffer(
   buffer: Buffer,
@@ -88,9 +173,9 @@ export async function uploadBuffer(
       Key: key,
       Body: buffer,
       ContentType: contentType,
-      CacheControl: "public, max-age=31536000, immutable",
+      CacheControl: "private, max-age=31536000, immutable",
     })
   );
 
-  return `${PUBLIC_URL}/${key}`;
+  return key;
 }

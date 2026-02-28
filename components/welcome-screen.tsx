@@ -20,8 +20,8 @@ const QUICK_STARTS = [
   },
   {
     icon: Snowflake,
-    title: "Seasonal variant",
-    description: "Add holiday or themed styling",
+    title: "Liveops",
+    description: "Add seasonal or event-themed styling",
     action: "seasonal",
   },
 ];
@@ -57,13 +57,22 @@ export function WelcomeScreen({
     >
       <div className="w-full max-w-lg space-y-8">
         {/* Hero */}
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-semibold text-foreground">
-            What icon are you cooking?
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Describe what you want, or attach an existing icon to remix
-          </p>
+        <div className="text-center space-y-3">
+          <img
+            src="/asokitchen-icon.png"
+            alt="ASO Kitchen"
+            width={48}
+            height={48}
+            className="mx-auto rounded-xl"
+          />
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold text-foreground">
+              What icon are you cooking?
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Describe what you want, or attach an existing icon to remix
+            </p>
+          </div>
         </div>
 
         {/* Quick start cards */}

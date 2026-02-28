@@ -12,9 +12,14 @@ export function BatchSelector({ value, onChange }: BatchSelectorProps) {
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-foreground">
-        Variations
-      </label>
+      <div className="flex items-center justify-between">
+        <label className="text-sm font-medium text-foreground">
+          Variations
+        </label>
+        <span className="text-[10px] text-muted-foreground">
+          {value} {value === 1 ? "credit" : "credits"}
+        </span>
+      </div>
       <div className="flex gap-1 rounded-lg bg-muted p-1">
         {sizes.map((size) => (
           <button

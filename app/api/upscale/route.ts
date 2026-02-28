@@ -4,7 +4,13 @@ import { validateUpscaleRequest } from "@/lib/validation";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { checkCredits, deductCredits } from "@/lib/credits";
 import { checkRateLimit } from "@/lib/rate-limit-redis";
+import { isGenerationBlocked } from "@/lib/killswitch";
 import { apiError, ErrorCode } from "@/lib/errors";
+import { UPSCALE_CREDITS } from "@/lib/cost-config";
+import { extractR2Key, getPresignedUrl } from "@/lib/r2";
+import { db } from "@/lib/db";
+import { generations, generationResults } from "@/lib/db/schema";
+import { eq, and } from "drizzle-orm";
 
 export async function POST(request: NextRequest) {
   // --- Auth ---
@@ -18,13 +24,12 @@ export async function POST(request: NextRequest) {
     return apiError(ErrorCode.RATE_LIMITED, "Too many requests. Please wait.", 429);
   }
 
-  // --- Credit check (1 credit for upscale) ---
-  const creditCheck = await checkCredits(userId, 1);
-  if (!creditCheck.allowed) {
-    return apiError(
-      ErrorCode.INSUFFICIENT_CREDITS,
-      `Not enough credits. You need 1 but have ${creditCheck.remaining}.`,
-      402
+  // --- Kill switch ---
+  const killCheck = await isGenerationBlocked(plan);
+  if (killCheck.blocked) {
+    return NextResponse.json(
+      { error: killCheck.reason, code: "SERVICE_UNAVAILABLE" },
+      { status: 503 }
     );
   }
 
@@ -43,17 +48,69 @@ export async function POST(request: NextRequest) {
 
   const { imageUrl, prompt, resolution } = body as Record<string, string>;
 
+  // --- Credit check (cost scales with resolution) ---
+  const creditCost = UPSCALE_CREDITS[resolution] ?? 1;
+  const creditCheck = await checkCredits(userId, creditCost);
+  if (!creditCheck.allowed) {
+    return apiError(
+      ErrorCode.INSUFFICIENT_CREDITS,
+      `Not enough credits. You need ${creditCost} but have ${creditCheck.remaining}.`,
+      402
+    );
+  }
+
+  // --- Ownership check: verify image belongs to this user ---
+  const r2Key = extractR2Key(imageUrl);
+
+  if (r2Key) {
+    // R2 keys follow pattern: generations/{userId}/{genId}/{index}.ext
+    const keyParts = r2Key.split("/");
+    // keyParts: ['generations', userId, genId, 'index.ext']
+    if (keyParts[0] !== "generations" || keyParts[1] !== userId) {
+      return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+    }
+  } else {
+    // For non-R2 URLs (e.g. Replicate CDN), verify it exists in user's generation results
+    const ownerCheck = await db
+      .select({ id: generationResults.id })
+      .from(generationResults)
+      .innerJoin(generations, eq(generationResults.generationId, generations.id))
+      .where(
+        and(
+          eq(generations.userId, userId),
+          eq(generationResults.imageUrl, imageUrl)
+        )
+      )
+      .limit(1);
+
+    if (ownerCheck.length === 0) {
+      return apiError(ErrorCode.FORBIDDEN, "You can only upscale your own images.", 403);
+    }
+  }
+
+  // If it's an R2 key/URL, generate a presigned URL for Replicate to fetch
+  const replicateImageUrl = r2Key ? await getPresignedUrl(r2Key) : imageUrl;
+
   try {
     const result = await createPrediction(
       prompt ||
         "Upscale this app icon to higher resolution. Maintain exact same design, colors, shapes, and style. The icon should fill the entire square canvas.",
-      [imageUrl],
+      [replicateImageUrl],
       resolution
     );
 
-    // Deduct 1 credit on success
+    // If the prediction failed (e.g. Replicate timeout), return an error
+    if (result.status === "failed") {
+      return apiError(
+        ErrorCode.MODEL_ERROR,
+        `Upscale to ${resolution} failed — the model timed out. Try a lower resolution.`,
+        502
+      );
+    }
+
+    // Deduct credits on success
     if (result.status === "succeeded") {
-      await deductCredits(userId, 1, undefined, "Upscale generation");
+      await deductCredits(userId, creditCost, undefined, `Upscale to ${resolution}`);
     }
 
     return NextResponse.json({ result });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { refundCredits } from "@/lib/credits";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
 import { eq, and, ne } from "drizzle-orm";
@@ -10,6 +11,12 @@ export async function POST(request: NextRequest) {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  // Rate limit
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests. Please wait.", 429);
+  }
 
   let body: unknown;
   try {

@@ -35,11 +35,19 @@ npm run lint         # Run ESLint
 npm run test         # Run tests (watch mode)
 npm run test:run     # Run tests (single run)
 npm run test:coverage # Run tests with coverage
-npm run db:generate  # Generate Drizzle migrations
-npm run db:migrate   # Run migrations
-npm run db:push      # Push schema to DB (dev)
-npm run db:studio    # Open Drizzle Studio
+npm run db:generate  # Generate Drizzle migrations (safe, local files only)
+npm run db:migrate   # Run migrations (GUARDED — blocked against prod)
+npm run db:push      # Push schema to DB (GUARDED — blocked against prod)
+npm run db:studio    # Open Drizzle Studio (read-only, safe)
 npx shadcn@latest add <component>  # Add shadcn/ui component
+```
+
+### DB Safety Guard
+
+`db:push` and `db:migrate` are protected by `scripts/db-guard.mjs`. If `DATABASE_URL` points to a known production host (Railway), the command is **blocked** unless you explicitly set `ALLOW_DB_PUSH=true`. Production hosts are listed in the `PRODUCTION_HOSTS` array in that script. To override:
+
+```bash
+ALLOW_DB_PUSH=true npm run db:push
 ```
 
 ## Environment Variables
@@ -49,7 +57,7 @@ npx shadcn@latest add <component>  # Add shadcn/ui component
 DATABASE_URL=postgresql://...
 
 # Auth (Auth.js v5)
-NEXTAUTH_URL=https://asokitchen.com
+NEXTAUTH_URL=https://aso.kitchen
 NEXTAUTH_SECRET=<openssl rand -base64 32>
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
@@ -163,6 +171,7 @@ GET  /api/lookup            → iTunes Lookup API (app data + icons)
 - `lib/workspace-context.tsx` — React Context + useReducer for workspace state
 - `lib/use-generation.ts` — Generate + poll + upscale with AbortController + cancel
 - `lib/use-history-v2.ts` — Server-synced history: API fetch + localStorage cache + migration
+- `lib/validation.ts` — Request validation for generate, upscale, App Store URLs
 - `lib/infer-mode.ts` — Mode inference (create/remix/liveops/refinement)
 - `lib/prompts.ts` — All prompt templates
 - `lib/replicate.ts` — Replicate API helpers
@@ -182,6 +191,27 @@ GET  /api/lookup            → iTunes Lookup API (app data + icons)
 9. User can refine by typing again (conversational refinement)
 10. Upscale re-generates at higher resolution (1 credit) via `/api/upscale`
 
+### Database Schema (`lib/db/schema.ts`)
+
+All tables use text UUIDs as primary keys. Auth tables follow Auth.js conventions.
+
+| Table | Purpose | Key columns |
+|-------|---------|-------------|
+| `users` | User accounts (Auth.js) | id, email, name, image, plan (free/pro/studio) |
+| `accounts` | OAuth accounts (Auth.js) | userId, provider, providerAccountId, access_token |
+| `sessions` | Sessions (Auth.js) | sessionToken, userId, expires |
+| `verification_tokens` | Email verification (Auth.js) | identifier, token, expires |
+| `subscriptions` | Stripe subscriptions | userId, plan, billingInterval, status, stripeCustomerId, stripeSubscriptionId, currentPeriodStart/End |
+| `credit_balances` | Per-user credit pool | userId, monthlyCredits, monthlyUsed, bonusCredits, cycleResetAt |
+| `credit_transactions` | Credit audit log | userId, amount (+/-), type (generation/topup/reset/refund), generationId |
+| `generations` | Generation jobs | userId, mode, tool, status, creditsCost, input (JSONB), label, favorite |
+| `generation_results` | Individual images per generation | generationId, predictionId, status, imageUrl (R2), replicateUrl, resolution |
+| `user_settings` | User preferences | userId, defaultBatchSize, defaultStylePreset |
+| `api_keys` | Studio API keys (SHA-256 hashed) | userId, hashedKey, name, prefix, revoked, expiresAt |
+| `processed_webhook_events` | Stripe webhook idempotency | stripeEventId, eventType, processedAt |
+
+Relationships: All user-owned tables cascade on delete. `generation_results` cascade on `generations` delete.
+
 ### Credit System
 
 - Atomic deduction via SQL WHERE guard (prevents overdraw under concurrency)
@@ -190,15 +220,18 @@ GET  /api/lookup            → iTunes Lookup API (app data + icons)
 - Auto-reset on billing cycle date
 - 1 credit = 1 image. Batch of 3 = 3 credits.
 
-### Rate Limiting (Redis-backed)
+### Rate Limiting (Redis-backed, fail-closed)
 
-| Plan | Limit | Notes |
-|------|-------|-------|
-| Free | 10 req/min | Per user |
-| Pro | 30 req/min | Per user |
-| Studio | 60 req/min | Per user + API |
-| Polling | 100 req/min | All plans |
-| Lookup | 20 req/min | All plans |
+Rate limiting uses Upstash Redis with sliding window. If Redis is unavailable, requests are **denied** (fail-closed for security).
+
+| Tier | Limit | Used by |
+|------|-------|---------|
+| Free | 10 req/min | Generation, upscale, remove-bg (free users) |
+| Pro | 30 req/min | Generation, upscale, remove-bg (pro users) |
+| Studio | 60 req/min | Generation, upscale, remove-bg (studio users) |
+| Polling | 100 req/min | `/api/poll/[id]` (all plans) |
+| Lookup | 20 req/min | `/api/lookup` (all plans) |
+| General | 60 req/min | `/api/history`, `/api/usage` (all plans) |
 
 ### Pricing Model
 
@@ -229,7 +262,7 @@ Default generation at `1K`. Users can upscale individual results to `2K` or `4K`
 
 ## Design Conventions
 
-- Dark mode only (OKLch color space), primary accent: electric blue `oklch(0.623 0.214 259.815)`
+- Dark mode only (OKLch color space), primary accent: brand green `#20B870` / `oklch(0.691 0.160 155.961)`
 - Notion/Linear aesthetic — clean, spacious, tool-like feel
 - Animations: subtle and fast (150–300ms), spring-based tab transitions
 - Transparent PNG output with checkerboard preview pattern (`.checkerboard` CSS class)
@@ -249,9 +282,11 @@ Default generation at `1K`. Users can upscale individual results to `2K` or `4K`
 - CSRF origin validation on POST/PUT/DELETE/PATCH
 - Stripe webhook signature verified
 - API keys hashed with SHA-256, never stored plaintext
-- Rate limiting on all endpoints (Redis-backed)
+- Rate limiting on all endpoints (Redis-backed, fail-closed)
+- Image ownership verification on upscale and remove-bg (R2 path check + DB lookup)
 - Security headers: X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy
 - Drizzle ORM uses parameterized queries (SQL injection safe)
+- DB safety guard blocks `db:push`/`db:migrate` against production (see `scripts/db-guard.mjs`)
 
 ## Deployment
 

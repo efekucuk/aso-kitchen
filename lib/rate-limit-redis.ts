@@ -38,6 +38,12 @@ const limiters = {
     prefix: "rl:lookup",
     analytics: true,
   }),
+  general: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(60, "60 s"),
+    prefix: "rl:general",
+    analytics: true,
+  }),
 };
 
 export interface RateLimitResult {
@@ -63,9 +69,9 @@ export async function checkRateLimit(
       resetAt: reset,
     };
   } catch (error) {
-    // If Redis is unavailable, allow the request (fail open)
+    // If Redis is unavailable, deny the request (fail closed for security)
     console.error("Rate limit check failed:", error);
-    return { allowed: true, remaining: 999, resetAt: 0 };
+    return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
   }
 }
 
@@ -80,7 +86,7 @@ export async function checkPollRateLimit(
     return { allowed: success, remaining, resetAt: reset };
   } catch (error) {
     console.error("Poll rate limit check failed:", error);
-    return { allowed: true, remaining: 999, resetAt: 0 };
+    return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
   }
 }
 
@@ -95,6 +101,21 @@ export async function checkLookupRateLimit(
     return { allowed: success, remaining, resetAt: reset };
   } catch (error) {
     console.error("Lookup rate limit check failed:", error);
-    return { allowed: true, remaining: 999, resetAt: 0 };
+    return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
+  }
+}
+
+/**
+ * Check general rate limit for unprotected endpoints (60 req/min per user).
+ */
+export async function checkGeneralRateLimit(
+  identifier: string
+): Promise<RateLimitResult> {
+  try {
+    const { success, remaining, reset } = await limiters.general.limit(identifier);
+    return { allowed: success, remaining, resetAt: reset };
+  } catch (error) {
+    console.error("General rate limit check failed:", error);
+    return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
   }
 }

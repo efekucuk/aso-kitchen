@@ -81,13 +81,14 @@ describe("rate-limit-redis", () => {
     expect(result.resetAt).toBeGreaterThan(Date.now());
   });
 
-  it("checkRateLimit fails open on Redis error (returns allowed:true)", async () => {
+  it("checkRateLimit fails closed on Redis error (returns allowed:false)", async () => {
     mockLimit.mockRejectedValue(new Error("Redis connection failed"));
 
     const { checkRateLimit } = await import("@/lib/rate-limit-redis");
     const result = await checkRateLimit("user-1", "pro");
 
-    expect(result.allowed).toBe(true);
+    expect(result.allowed).toBe(false);
+    expect(result.remaining).toBe(0);
   });
 
   it("checkPollRateLimit enforces poll-specific limits", async () => {

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { getUsage } from "@/lib/credits";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
+import { apiError, ErrorCode } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { users, subscriptions, generations } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
@@ -9,6 +11,11 @@ export async function GET() {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
 
   const [user, subscription, usage, recentGenerations] = await Promise.all([
     db.query.users.findFirst({ where: eq(users.id, userId) }),

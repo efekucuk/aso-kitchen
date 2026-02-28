@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
+import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
 import { apiError, ErrorCode } from "@/lib/errors";
@@ -28,6 +29,11 @@ export async function POST(request: NextRequest) {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
   const { userId } = authResult;
+
+  const rl = await checkGeneralRateLimit(userId);
+  if (!rl.allowed) {
+    return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
 
   let body: unknown;
   try {

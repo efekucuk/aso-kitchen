@@ -32,25 +32,57 @@ Only modify what the user explicitly asks to change — everything else must rem
 
 export function buildLiveOpsPrompt(theme: string): string {
   const themePrompts: Record<string, string> = {
-    holiday: `${ICON_EDIT_PREAMBLE}
-
-Create a Holiday/Christmas variant. Keep the original icon's main subject as the focal point. Add tasteful seasonal accents: Santa hat on the character, snowflakes, holly, golden lights, or snow on edges. Shift colors toward rich reds, forest greens, warm golds. The icon must still be recognizable as the same app.`,
-
     halloween: `${ICON_EDIT_PREAMBLE}
 
-Create a Halloween variant. Keep the original icon's main subject as the focal point. Add spooky accents: witch hat on the character, jack-o-lantern glow, spider webs, ghostly fog, or bat silhouettes. Shift colors toward deep purples, midnight blacks, vibrant oranges. Dark and atmospheric, not childish.`,
+Create a Halloween variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add spooky accents around the subject: a witch hat or devil horns on the character, jack-o-lantern glow emanating from behind, spider web strands in one corner, ghostly fog at the base, or tiny bat silhouettes in the background. Shift the overall color temperature toward deep purples, midnight blacks, and vibrant oranges while keeping the subject's core colors recognizable. The mood should be dark and atmospheric like a premium mobile game Halloween event — think Clash Royale or Candy Crush Halloween editions. Not childish or cartoonish.`,
 
-    valentines: `${ICON_EDIT_PREAMBLE}
+    holiday: `${ICON_EDIT_PREAMBLE}
 
-Create a Valentine's Day variant. Keep the original icon's main subject as the focal point. Add romantic accents: heart shapes, rose petals, cupid's arrow, soft glow. Shift colors toward rich pinks, deep reds, rose golds. Elegant and tasteful, not cartoonish.`,
-
-    summer: `${ICON_EDIT_PREAMBLE}
-
-Create a Summer variant. Keep the original icon's main subject as the focal point. Add summer accents: sun rays, tropical leaves, sunglasses on characters, wave patterns. Shift colors toward bright yellows, ocean blues, coral oranges. Fun and vibrant.`,
+Create a Christmas/Holiday variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add festive accents around the subject: a Santa hat on the main character or element, soft snow accumulation on top edges, a few delicate snowflakes falling in the background, tiny string lights or holly berries as border decoration. CRITICAL COLOR GUIDANCE: Do NOT turn the entire icon green. Keep the subject's original core colors intact. Only add red and gold as accent colors through the decorative elements — a red Santa hat, gold string lights, red holly berries. The background can shift slightly warmer but should not drastically change hue. Think of how Spotify, Duolingo, or Clash Royale do holiday icons — the brand is still instantly recognizable, just decorated.`,
 
     newyear: `${ICON_EDIT_PREAMBLE}
 
-Create a New Year variant. Keep the original icon's main subject as the focal point. Add celebratory accents: firework bursts, confetti, champagne bubbles, sparklers. Shift colors toward midnight blacks, rich golds, shimmering silvers. Sophisticated and glamorous.`,
+Create a New Year's Eve variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add celebratory accents: golden firework bursts or sparkler trails in the background, a few pieces of metallic confetti scattered around, tiny champagne bubble particles rising, or a subtle glitter/shimmer overlay on the subject. Shift the color temperature toward a rich midnight palette — deep navy or black background tones with shimmering golds, silvers, and occasional pops of champagne rose. The vibe should feel like a premium countdown event — glamorous and sophisticated, like a luxury brand New Year's campaign.`,
+
+    valentines: `${ICON_EDIT_PREAMBLE}
+
+Create a Valentine's Day variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add romantic accents: small floating heart shapes around the subject, a few rose petal silhouettes drifting in the background, a soft warm glow or bokeh effect behind the subject, or a subtle cupid's arrow motif. Shift the color palette toward warm tones — rich pinks, deep reds, and rose gold highlights — but keep the subject's core identity colors. Think elegant and tasteful like a premium dating app or luxury brand Valentine's campaign, not a cheap greeting card. No excessive hearts everywhere.`,
+
+    stpatricks: `${ICON_EDIT_PREAMBLE}
+
+Create a St. Patrick's Day variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add lucky Irish accents: a small shamrock or four-leaf clover tucked near the subject, a subtle rainbow arc in the background, tiny gold coin accents, or a leprechaun hat on the character. CRITICAL: Do NOT flood the icon with green — keep the subject's original colors. Use emerald green and gold only as accent colors in the decorative elements. The background can pick up a slight warm green tint but should not become a green wash. Think festive pub energy, not "everything is green."`,
+
+    easter: `${ICON_EDIT_PREAMBLE}
+
+Create an Easter/Spring variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add spring accents: tiny decorated Easter eggs tucked around the edges, small flower blossoms or cherry blossom petals floating in the background, soft pastel light rays, or a pair of bunny ears on the character. Shift the color temperature toward fresh spring pastels — soft lavender, mint green, warm yellow, and petal pink — but as a gentle tint, not a total recolor. The vibe should feel fresh and cheerful like a Candy Crush spring event — playful but polished, not childish.`,
+
+    summer: `${ICON_EDIT_PREAMBLE}
+
+Create a Summer variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add tropical summer accents: sunglasses on the character, a small palm tree or tropical leaf in the background, sun rays or lens flare emanating from a corner, a subtle wave pattern at the base, or a surfboard leaning nearby. Shift colors toward vibrant warm tones — bright sunshine yellows, ocean blues, coral oranges, and tropical teals — while keeping the subject recognizable. The energy should feel like a summer beach party event in a top mobile game — fun, energetic, and sun-drenched. Think Supercell summer skins or Fortnite summer events.`,
+
+    backtoschool: `${ICON_EDIT_PREAMBLE}
+
+Create a Back to School variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add academic accents: a graduation cap or pencil on the character, notebook paper texture in the background, small floating elements like rulers, stars, or ABC letters around the edges, or a subtle chalkboard/blackboard texture behind the subject. Use a palette of classic school colors — warm yellows (pencil/bus yellow), red (apple red), navy blue, and forest green — as accents only, keeping the subject's core identity. The vibe should feel exciting and fresh like the first day of school — think Duolingo's education events or a premium kids' app seasonal update.`,
+
+    thanksgiving: `${ICON_EDIT_PREAMBLE}
+
+Create a Thanksgiving/Harvest variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add autumn harvest accents: a few falling maple leaves in warm oranges and reds around the edges, a small cornucopia or pumpkin accent near the base, a pilgrim hat on the character, or soft warm golden-hour lighting washing over the scene. Shift the color temperature toward rich autumnal warmth — burnt orange, deep amber, burgundy red, and harvest gold — while keeping the subject's core colors visible. The mood should feel cozy and abundant, like a premium food delivery app's Thanksgiving campaign. Not cartoonish.`,
+
+    worldcup: `${ICON_EDIT_PREAMBLE}
+
+Create a World Cup / Sports Event variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add athletic event accents: a small trophy or medal near the subject, stadium floodlight beams in the background, confetti or ticker tape falling, a subtle grass field texture at the base, or tiny flag bunting in the background. Keep the color palette energetic with stadium greens, championship golds, and bold primary colors as accents — but do not recolor the subject. The vibe should feel like a global sports celebration — electrifying and competitive, like FIFA or ESPN event branding. Think premium sports app seasonal events.`,
+
+    lunar: `${ICON_EDIT_PREAMBLE}
+
+Create a Lunar New Year variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add festive Chinese/Lunar New Year accents: a red lantern hanging in the background, subtle gold cloud motifs or auspicious patterns at the edges, a few red and gold firecrackers, or a zodiac animal silhouette in the background. CRITICAL: Use rich imperial red and gold as accent colors — these should frame and decorate around the subject, not replace its original colors. Add subtle golden sparkle or bokeh effects for a prosperous feel. The mood should feel auspicious and premium — think luxury brand Lunar New Year campaigns or Genshin Impact festival events. Elegant, not cluttered.`,
+
+    blackfriday: `${ICON_EDIT_PREAMBLE}
+
+Create a Black Friday / Cyber Sale variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add deal-event accents: a bold diagonal sale banner or tag in one corner, neon glow effects (electric cyan, hot magenta, or laser green) outlining the subject, subtle circuit-board or digital grid lines in the background, or a "flash" starburst behind the subject. Shift the background toward deep blacks or very dark navy to create contrast, with neon/electric accents that pop. Keep the subject's core colors but add a subtle neon rim light. The vibe should feel like a high-energy tech sale event — premium urgency without looking cheap. Think Amazon or Apple event aesthetics.`,
+
+    anniversary: `${ICON_EDIT_PREAMBLE}
+
+Create an Anniversary / Celebration variant. Keep the original icon's main subject as the absolute focal point — it must remain the dominant element. Add milestone celebration accents: a small party hat or crown on the character, metallic confetti and streamers around the edges, a subtle spotlight or golden glow behind the subject, or a small "celebration" ribbon/banner. Use a luxurious palette of golds, silvers, and the app's brand colors enhanced with metallic sheen and sparkle effects. The vibe should feel like a milestone worth celebrating — premium and festive, like an app celebrating 100M downloads. Think how major apps like TikTok or Instagram celebrate anniversaries.`,
   };
 
   return themePrompts[theme] || themePrompts.holiday;

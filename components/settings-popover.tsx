@@ -26,6 +26,8 @@ const STYLE_PRESETS = [
   { id: "pixel-art", label: "Pixel", description: "Retro & nostalgic" },
 ];
 
+const PRESET_IDS = new Set(STYLE_PRESETS.map((p) => p.id));
+
 interface SettingsPopoverProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -84,6 +86,21 @@ function SettingsContent() {
             </button>
           ))}
         </div>
+        <input
+          type="text"
+          placeholder="Or describe your own style..."
+          value={PRESET_IDS.has(state.stylePreset) ? "" : state.stylePreset}
+          onChange={(e) =>
+            dispatch({ type: "SET_STYLE_PRESET", payload: e.target.value })
+          }
+          onFocus={() => {
+            if (PRESET_IDS.has(state.stylePreset)) {
+              dispatch({ type: "SET_STYLE_PRESET", payload: "" });
+            }
+          }}
+          maxLength={200}
+          className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+        />
       </div>
 
       {/* Brand Colors */}

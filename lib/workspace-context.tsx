@@ -1,11 +1,11 @@
 "use client";
 
 import { createContext, useContext, useReducer, type Dispatch } from "react";
-import type { AppData, BatchSize, Theme, GenerationResult } from "@/lib/types";
+import type { AppData, BatchSize, Theme, GenerationResult, TreeNode, Resolution } from "@/lib/types";
 import type { ReferenceImage } from "@/components/reference-images";
 
 export interface WorkspaceState {
-  activeTool: "icons" | "screenshots" | "description";
+  activeTool: "icons" | "screenshots" | "description" | "api";
   activeHistoryId: string | null;
   // Composer
   inputText: string;
@@ -22,7 +22,11 @@ export interface WorkspaceState {
   generating: boolean;
   error: string | null;
   removingBgIndex: number | null;
-  refiningIndex: number | null;
+  // Tree
+  tree: TreeNode[];
+  activeNodeId: string | null;
+  branchFrom: { nodeId: string; resultIndex: number; thumbUrl: string } | null;
+  pendingUpscale: Resolution | null;
   // UI
   compareSource: { imageUrl: string; label: string } | null;
   showPreview: boolean;
@@ -34,7 +38,7 @@ const initialState: WorkspaceState = {
   inputText: "",
   attachedImage: null,
   attachedAppData: null,
-  batchSize: 2,
+  batchSize: 1,
   brandColors: [],
   referenceImages: [],
   stylePreset: "",
@@ -43,7 +47,10 @@ const initialState: WorkspaceState = {
   generating: false,
   error: null,
   removingBgIndex: null,
-  refiningIndex: null,
+  tree: [],
+  activeNodeId: null,
+  branchFrom: null,
+  pendingUpscale: null,
   compareSource: null,
   showPreview: false,
 };
@@ -54,7 +61,7 @@ type Action =
   | { type: "ATTACH_IMAGE"; payload: { url: string; source: "upload" | "appstore"; thumbUrl?: string } }
   | { type: "CLEAR_ATTACHMENT" }
   | { type: "SET_ATTACHED_APP_DATA"; payload: AppData | null }
-  | { type: "SET_TOOL"; payload: "icons" | "screenshots" | "description" }
+  | { type: "SET_TOOL"; payload: "icons" | "screenshots" | "description" | "api" }
   | { type: "SET_BATCH_SIZE"; payload: BatchSize }
   | { type: "SET_BRAND_COLORS"; payload: string[] }
   | { type: "SET_REFERENCE_IMAGES"; payload: ReferenceImage[] }
@@ -66,10 +73,18 @@ type Action =
   | { type: "SET_GENERATING"; payload: boolean }
   | { type: "SET_ERROR"; payload: string | null }
   | { type: "SET_REMOVING_BG_INDEX"; payload: number | null }
-  | { type: "SET_REFINING_INDEX"; payload: number | null }
   | { type: "SET_COMPARE_SOURCE"; payload: { imageUrl: string; label: string } | null }
   | { type: "SET_SHOW_PREVIEW"; payload: boolean }
-  | { type: "CANCEL_GENERATION" };
+  | { type: "CANCEL_GENERATION" }
+  | { type: "TREE_ADD_NODE"; payload: TreeNode }
+  | { type: "TREE_UPDATE_NODE"; payload: { id: string; updates: Partial<TreeNode> } }
+  | { type: "TREE_SET_NODE_RESULTS"; payload: { nodeId: string; results: GenerationResult[] } }
+  | { type: "TREE_UPDATE_NODE_RESULT"; payload: { nodeId: string; resultIndex: number; result: GenerationResult } }
+  | { type: "TREE_REMOVE_NODE"; payload: string }
+  | { type: "TREE_LOAD"; payload: TreeNode[] }
+  | { type: "SET_ACTIVE_NODE_ID"; payload: string | null }
+  | { type: "SET_BRANCH_FROM"; payload: { nodeId: string; resultIndex: number; thumbUrl: string } | null }
+  | { type: "SET_PENDING_UPSCALE"; payload: Resolution | null };
 
 export type WorkspaceAction = Action;
 
@@ -79,6 +94,10 @@ function workspaceReducer(state: WorkspaceState, action: Action): WorkspaceState
       return {
         ...initialState,
         activeTool: state.activeTool,
+        tree: [],
+        activeNodeId: null,
+        branchFrom: null,
+        pendingUpscale: null,
       };
     case "SET_INPUT_TEXT":
       return { ...state, inputText: action.payload };
@@ -117,14 +136,75 @@ function workspaceReducer(state: WorkspaceState, action: Action): WorkspaceState
       return { ...state, error: action.payload };
     case "SET_REMOVING_BG_INDEX":
       return { ...state, removingBgIndex: action.payload };
-    case "SET_REFINING_INDEX":
-      return { ...state, refiningIndex: action.payload };
     case "SET_COMPARE_SOURCE":
       return { ...state, compareSource: action.payload };
     case "SET_SHOW_PREVIEW":
       return { ...state, showPreview: action.payload };
     case "CANCEL_GENERATION":
       return { ...state, generating: false };
+    case "TREE_ADD_NODE":
+      return {
+        ...state,
+        tree: [...state.tree, action.payload],
+        activeNodeId: action.payload.id,
+      };
+    case "TREE_UPDATE_NODE":
+      return {
+        ...state,
+        tree: state.tree.map((n) =>
+          n.id === action.payload.id ? { ...n, ...action.payload.updates } : n
+        ),
+      };
+    case "TREE_REMOVE_NODE": {
+      const filtered = state.tree.filter((n) => n.id !== action.payload);
+      return {
+        ...state,
+        tree: filtered,
+        activeNodeId:
+          state.activeNodeId === action.payload
+            ? (filtered.length > 0 ? filtered[filtered.length - 1].id : null)
+            : state.activeNodeId,
+      };
+    }
+    case "TREE_SET_NODE_RESULTS":
+      return {
+        ...state,
+        tree: state.tree.map((n) =>
+          n.id === action.payload.nodeId
+            ? { ...n, results: action.payload.results }
+            : n
+        ),
+      };
+    case "TREE_UPDATE_NODE_RESULT":
+      return {
+        ...state,
+        tree: state.tree.map((n) =>
+          n.id === action.payload.nodeId
+            ? {
+                ...n,
+                results: n.results.map((r, i) =>
+                  i === action.payload.resultIndex ? action.payload.result : r
+                ),
+              }
+            : n
+        ),
+      };
+    case "TREE_LOAD":
+      return {
+        ...state,
+        tree: action.payload,
+        activeNodeId: action.payload.length > 0
+          ? action.payload[action.payload.length - 1].id
+          : null,
+        branchFrom: null,
+        pendingUpscale: null,
+      };
+    case "SET_ACTIVE_NODE_ID":
+      return { ...state, activeNodeId: action.payload };
+    case "SET_BRANCH_FROM":
+      return { ...state, branchFrom: action.payload };
+    case "SET_PENDING_UPSCALE":
+      return { ...state, pendingUpscale: action.payload };
     default:
       return state;
   }

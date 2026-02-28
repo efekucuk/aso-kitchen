@@ -11,6 +11,8 @@ const PRICE_MAP: Record<string, string | undefined> = {
   studio_monthly: process.env.STRIPE_PRICE_STUDIO_MONTHLY,
   studio_yearly: process.env.STRIPE_PRICE_STUDIO_YEARLY,
   topup_25: process.env.STRIPE_PRICE_TOPUP_25,
+  topup_60: process.env.STRIPE_PRICE_TOPUP_60,
+  topup_150: process.env.STRIPE_PRICE_TOPUP_150,
 };
 
 /**
@@ -73,15 +75,26 @@ export async function createCheckoutSession(
 /**
  * Create a Stripe Checkout session for a credit top-up.
  */
+export type TopupTier = "topup_25" | "topup_60" | "topup_150";
+
+const TOPUP_CREDITS: Record<TopupTier, number> = {
+  topup_25: 25,
+  topup_60: 60,
+  topup_150: 150,
+};
+
 export async function createTopupCheckoutSession(
   customerId: string,
   userId: string,
-  returnUrl: string
+  returnUrl: string,
+  tier: TopupTier = "topup_25"
 ): Promise<string> {
-  const priceId = PRICE_MAP.topup_25;
+  const priceId = PRICE_MAP[tier];
   if (!priceId) {
-    throw new Error("No price configured for top-up");
+    throw new Error(`No price configured for ${tier}`);
   }
+
+  const credits = TOPUP_CREDITS[tier];
 
   const session = await stripe.checkout.sessions.create({
     customer: customerId,
@@ -89,10 +102,36 @@ export async function createTopupCheckoutSession(
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: `${returnUrl}?topup=success`,
     cancel_url: returnUrl,
-    metadata: { userId, type: "topup", credits: "25" },
+    metadata: { userId, type: "topup", credits: String(credits) },
   });
 
   return session.url!;
+}
+
+/**
+ * Switch an existing subscription's billing interval (monthly ↔ yearly).
+ * Uses Stripe's subscription item update to swap the price.
+ */
+export async function switchSubscriptionInterval(
+  stripeSubscriptionId: string,
+  plan: "pro" | "studio",
+  newInterval: "monthly" | "yearly"
+): Promise<void> {
+  const newPriceId = PRICE_MAP[`${plan}_${newInterval}`];
+  if (!newPriceId) {
+    throw new Error(`No price configured for ${plan}_${newInterval}`);
+  }
+
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+  const itemId = subscription.items.data[0]?.id;
+  if (!itemId) {
+    throw new Error("Subscription has no items");
+  }
+
+  await stripe.subscriptions.update(stripeSubscriptionId, {
+    items: [{ id: itemId, price: newPriceId }],
+    proration_behavior: "create_prorations",
+  });
 }
 
 /**

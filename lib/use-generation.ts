@@ -39,13 +39,15 @@ export function useGeneration() {
   }, [currentGenerationId]);
 
   const pollIncomplete = useCallback(
-    (initial: GenerationResult[], signal: AbortSignal) => {
+    (initial: GenerationResult[], signal: AbortSignal): Promise<GenerationResult[]> => {
       const updated = [...initial];
       const polling = initial
         .map((r, i) => ({ ...r, index: i }))
-        .filter((r) => r.predictionId && r.status !== "succeeded");
+        .filter((r) => r.predictionId && r.status !== "succeeded" && r.status !== "failed");
 
-      for (const item of polling) {
+      if (polling.length === 0) return Promise.resolve(updated);
+
+      const promises = polling.map((item) =>
         (async () => {
           for (let attempt = 0; attempt < 60; attempt++) {
             if (signal.aborted) return;
@@ -67,8 +69,10 @@ export function useGeneration() {
               break;
             }
           }
-        })();
-      }
+        })()
+      );
+
+      return Promise.all(promises).then(() => updated);
     },
     []
   );
@@ -99,7 +103,10 @@ export function useGeneration() {
 
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(getFriendlyError(data));
+          const message = getFriendlyError(data);
+          setError(message);
+          setResults([]);
+          return { error: message, code: data.code as string | undefined };
         }
 
         if (data.generationId) {
@@ -108,17 +115,20 @@ export function useGeneration() {
 
         setResults(data.results);
         pollIncomplete(data.results, controller.signal);
-        return data.results as GenerationResult[];
+        return {
+          results: data.results as GenerationResult[],
+          generationId: data.generationId as string | undefined,
+        };
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           // User canceled — not an error
-          return null;
+          return undefined;
         }
         const message =
           err instanceof Error ? err.message : "Something went wrong";
         setError(message);
         setResults([]);
-        return null;
+        return { error: message };
       } finally {
         setGenerating(false);
       }
@@ -353,6 +363,25 @@ export function useGeneration() {
     setError(null);
   }, []);
 
+  const resumePolling = useCallback(
+    async (pendingResults: GenerationResult[]): Promise<GenerationResult[]> => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setGenerating(true);
+      setError(null);
+      setResults(pendingResults);
+
+      try {
+        const final = await pollIncomplete(pendingResults, controller.signal);
+        return final;
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [pollIncomplete]
+  );
+
   return {
     results,
     generating,
@@ -365,5 +394,6 @@ export function useGeneration() {
     removeBg,
     upscale,
     loadResults,
+    resumePolling,
   };
 }

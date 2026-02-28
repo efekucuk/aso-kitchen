@@ -47,7 +47,7 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* shadcn neutral dark — exact defaults, no accent color */
+/* shadcn neutral dark — brand accent #20B870 */
 :root {
   --radius: 0.625rem;
   --background: oklch(0.145 0 0);
@@ -56,31 +56,31 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.691 0.160 155.961);
+  --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.371 0 0);
+  --accent: oklch(0.269 0.008 155.961);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.646 0 0);
-  --chart-2: oklch(0.553 0 0);
-  --chart-3: oklch(0.769 0 0);
-  --chart-4: oklch(0.461 0 0);
-  --chart-5: oklch(0.345 0 0);
+  --ring: oklch(0.691 0.160 155.961);
+  --chart-1: oklch(0.691 0.160 155.961);
+  --chart-2: oklch(0.553 0.080 155.961);
+  --chart-3: oklch(0.769 0.120 155.961);
+  --chart-4: oklch(0.461 0.060 155.961);
+  --chart-5: oklch(0.345 0.040 155.961);
   --sidebar: oklch(0.175 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.922 0 0);
-  --sidebar-primary-foreground: oklch(0.205 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-primary: oklch(0.691 0.160 155.961);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0.008 155.961);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.439 0 0);
+  --sidebar-ring: oklch(0.691 0.160 155.961);
 }
 
 @layer base {
@@ -102,6 +102,31 @@
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
   background-color: #1a1a1a;
+}
+
+/* Login page animated blobs */
+@keyframes blob1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(30%, 20%) scale(1.1); }
+  50% { transform: translate(10%, 40%) scale(0.9); }
+  75% { transform: translate(-20%, 15%) scale(1.05); }
+}
+@keyframes blob2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-25%, 15%) scale(0.95); }
+  50% { transform: translate(-15%, -20%) scale(1.1); }
+  75% { transform: translate(20%, -10%) scale(1); }
+}
+@keyframes blob3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(20%, -25%) scale(1.05); }
+  50% { transform: translate(-10%, -15%) scale(0.95); }
+  75% { transform: translate(-25%, 10%) scale(1.1); }
+}
+@keyframes blob4 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(-30%, -20%) scale(1.1); }
+  66% { transform: translate(15%, -30%) scale(0.9); }
 }
 
 /* Scrollbar */

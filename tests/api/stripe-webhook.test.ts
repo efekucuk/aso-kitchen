@@ -55,11 +55,16 @@ vi.mock("stripe", () => ({
   },
 }));
 
+const mockWebhookFindFirst = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+
 vi.mock("@/lib/db", () => ({
   db: {
     query: {
       subscriptions: {
         findFirst: mockFindFirst,
+      },
+      processedWebhookEvents: {
+        findFirst: mockWebhookFindFirst,
       },
     },
     insert: mockDbInsert,
@@ -107,6 +112,7 @@ describe("Stripe webhook", () => {
 
   it("returns 200 for valid checkout.session.completed event", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_checkout_1",
       type: "checkout.session.completed",
       data: {
         object: {
@@ -135,6 +141,7 @@ describe("Stripe webhook", () => {
 
   it("returns 200 for checkout.session.completed with topup", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_topup_1",
       type: "checkout.session.completed",
       data: {
         object: {
@@ -154,6 +161,7 @@ describe("Stripe webhook", () => {
 
   it("returns 200 for customer.subscription.deleted (downgrade to free)", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_sub_deleted_1",
       type: "customer.subscription.deleted",
       data: {
         object: {
@@ -171,6 +179,7 @@ describe("Stripe webhook", () => {
 
   it("returns 200 for invoice.payment_failed (marks past_due)", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_invoice_failed_1",
       type: "invoice.payment_failed",
       data: {
         object: {
@@ -187,6 +196,7 @@ describe("Stripe webhook", () => {
 
   it("returns 200 for invoice.payment_succeeded (resets monthly credits)", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_invoice_success_1",
       type: "invoice.payment_succeeded",
       data: {
         object: {
@@ -213,6 +223,7 @@ describe("Stripe webhook", () => {
 
   it("skips checkout handler when userId is missing from metadata", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_no_user_1",
       type: "checkout.session.completed",
       data: {
         object: {
@@ -225,11 +236,13 @@ describe("Stripe webhook", () => {
     const res = await POST(req as never);
     expect(res.status).toBe(200);
     expect(mockDbUpdate).not.toHaveBeenCalled();
-    expect(mockDbInsert).not.toHaveBeenCalled();
+    // Only the idempotency insert should have been called (not checkout-related inserts)
+    expect(mockDbInsert).toHaveBeenCalledTimes(1);
   });
 
   it("returns 200 for unhandled event types (acknowledges receipt)", async () => {
     mockConstructEvent.mockReturnValue({
+      id: "evt_unhandled_1",
       type: "product.created",
       data: { object: {} },
     });
