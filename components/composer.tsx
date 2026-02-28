@@ -228,6 +228,25 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
     return firstSucceeded?.imageUrl ?? null;
   }, [state.branchFrom, state.attachedImage, state.pendingUpscale, state.tree, state.activeNodeId]);
 
+  // ─── Generating state: minimal bar ───
+  if (state.generating) {
+    return (
+      <div className="bg-background px-4 py-3">
+        <div className="rounded-xl border border-border bg-card/50 flex items-center gap-3 px-4 py-3">
+          <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
+          <span className="text-sm text-muted-foreground flex-1">Generating...</span>
+          <button
+            onClick={onCancel}
+            className="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors"
+            title="Stop generation"
+          >
+            <Square className="h-3 w-3 fill-current" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="bg-background px-4 py-3 space-y-2"
