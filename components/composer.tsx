@@ -566,7 +566,7 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
                 title="Variants per generation"
                 className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               >
-                <span>x{state.batchSize}</span>
+                <span>{state.batchSize} {state.batchSize === 1 ? "variant" : "variants"}</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top" sideOffset={4}>
@@ -577,10 +577,7 @@ export function Composer({ onSend, onCancel, hasResults }: ComposerProps) {
                     dispatch({ type: "SET_BATCH_SIZE", payload: size })
                   }
                 >
-                  x{size}
-                  <span className="ml-auto text-muted-foreground text-xs">
-                    {size} {size === 1 ? "credit" : "credits"}
-                  </span>
+                  {size} {size === 1 ? "variant" : "variants"}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
