@@ -130,6 +130,7 @@ export function Workspace({
             <div className="p-4 sm:p-6 flex flex-col items-center justify-start min-h-full">
               <GenerationTree
                 tree={tree}
+                generating={generating}
                 onUpscale={onUpscale}
                 onRetry={onRetry}
                 onRemoveBg={onRemoveBg}

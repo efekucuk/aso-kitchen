@@ -7,10 +7,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 interface TreeSourceCardProps {
   imageUrl: string;
+  generating?: boolean;
   onRefine?: () => void;
 }
 
-export function TreeSourceCard({ imageUrl, onRefine }: TreeSourceCardProps) {
+export function TreeSourceCard({ imageUrl, generating, onRefine }: TreeSourceCardProps) {
   const isMobile = useIsMobile();
 
   return (
@@ -35,10 +36,10 @@ export function TreeSourceCard({ imageUrl, onRefine }: TreeSourceCardProps) {
           <div
             className={`absolute top-2 right-2 transition-opacity ${
               isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            }`}
+            }${generating ? " opacity-50 pointer-events-none" : ""}`}
           >
             <button
-              onClick={onRefine}
+              onClick={() => { if (!generating) onRefine(); }}
               className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white backdrop-blur-sm hover:bg-black/80 transition-colors"
               title="Use original as source"
               aria-label="Use original as source"

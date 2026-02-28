@@ -17,6 +17,7 @@ import { useWorkspace } from "@/lib/workspace-context";
 
 interface GenerationTreeProps {
   tree: TreeNode[];
+  generating?: boolean;
   onUpscale?: (nodeId: string, resultIndex: number, resolution: Resolution) => void;
   onRetry?: (nodeId: string, resultIndex: number) => void;
   onRemoveBg?: (nodeId: string, resultIndex: number) => void;
@@ -30,6 +31,7 @@ interface GenerationTreeProps {
 
 export function GenerationTree({
   tree,
+  generating,
   onUpscale,
   onRetry,
   onRemoveBg,
@@ -153,6 +155,7 @@ export function GenerationTree({
         <>
           <TreeSourceCard
             imageUrl={rootSourceUrl}
+            generating={generating}
             onRefine={handleRefineSource}
           />
           <TreeConnector />
@@ -175,6 +178,7 @@ export function GenerationTree({
               <TreeNodeCard
                 node={node}
                 tree={tree}
+                generating={generating}
                 onUpscale={onUpscale}
                 onRetry={onRetry}
                 onRemoveBg={onRemoveBg}
