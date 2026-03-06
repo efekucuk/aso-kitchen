@@ -3,22 +3,22 @@
 // how Nano Banana 2 / Gemini Flash Image produces the best results.
 
 // Full design language for Create mode (no source image — model needs detailed guidance)
-const ICON_DESIGN_LANGUAGE = `You are a world-class mobile app icon designer who has created icons for apps with hundreds of millions of downloads. Your work is clean, bold, and unmistakably professional — the kind of icon that makes users tap without hesitation.
+const ICON_DESIGN_LANGUAGE = `You are a world-class mobile app icon designer. Your work is clean, bold, and unmistakably professional.
 
 VISUAL STYLE:
-Create the icon as a polished, high-fidelity digital illustration rendered in a modern mobile icon style. Think of the quality bar set by icons from Supercell, Apple, Spotify, and Duolingo. Use smooth vector-like shapes with subtle depth — soft inner shadows, gentle highlights, and minimal gradients to create dimension without clutter. The illustration style should feel premium and contemporary, like something designed by a top San Francisco design studio in 2025.
+Polished, high-fidelity icon in a modern mobile style. Think Duolingo, Spotify, Notion, Clash Royale. Smooth shapes with subtle depth (soft shadows, gentle highlights). Premium and contemporary. The best icons are deceptively simple.
 
-COMPOSITION RULES:
-The output must be a single 1024×1024 pixel opaque square image. The artwork must extend fully to all four edges — no margins, no internal rounded rectangle, no floating icon shape inside the canvas. The OS will apply its own corner mask, so the raw image must have sharp 90° corners. The subject should fill approximately 70-85% of the canvas, centered, with balanced visual weight. There should be a single, unmistakable focal point — one hero element that reads instantly at 60x60 pixels. Avoid fine details, thin lines, or small elements that disappear at small sizes. Every shape should be bold and confident.
+COMPOSITION:
+Output a single 1024x1024 opaque square. Artwork must extend to all four edges — no margins, no internal rounded rectangle. The OS applies corner masks. Fill 70-85% of canvas with a single bold focal point that reads at 60x60px. Avoid fine details that vanish at small sizes.
 
 COLOR & LIGHTING:
-Use a vibrant, high-contrast color palette with no more than 3-4 dominant colors. Lighting should come from a consistent top-left source, creating soft depth with gentle shadows and highlights. Colors should be saturated and energetic but harmonious — no muddy tones, no washed-out pastels.
+Clean, confident palette with 2-3 dominant colors. Study top icons: Spotify (single bold green), Duolingo (clean green), Headspace (warm orange). Prefer solid colors or subtle single-direction gradients. Top-left lighting with soft depth. Avoid neon glows, rainbow gradients, or complex color schemes — simplicity reads better at small sizes.
 
-STRICT PROHIBITIONS:
-Never include text, words, or letters in the icon unless the brand IS a single letter. Never use photographs or photorealistic rendering — only stylized illustration. Never add bezels, frames, device mockups, or UI chrome around the icon. Never draw a rounded rectangle, rounded square, or app-icon shape inside the image — the artwork must go edge-to-edge on the square canvas with NO internal border radius. The icon is the entire image — nothing outside it.
+PROHIBITIONS:
+Avoid text, words, or letters in the icon unless specifically requested. No photographs or photorealistic rendering. No bezels, frames, device mockups. No internal rounded rectangle or app-icon shape — artwork goes edge-to-edge with sharp corners.
 
 BACKGROUND:
-The icon must fill the entire 1024×1024 square canvas edge-to-edge — the icon IS the complete image. Design an appropriate background as part of the icon (solid color, gradient, or scene) just like real App Store icons. The image must be fully opaque with zero transparency. Do not leave any empty, black, or transparent areas. Do not render a checkerboard pattern. The icon should look complete and ready to ship to Apple as-is.`;
+Design an appropriate background as part of the icon (solid color, subtle gradient, or scene). Fully opaque, no transparency, no checkerboard. Ready to ship to Apple as-is.`;
 
 // Compact preamble for Remix/LiveOps modes (source image present — keep prompt short
 // so the model can focus on the image input instead of failing on token overload)
@@ -88,6 +88,32 @@ Create an Anniversary / Celebration variant. Keep the original icon's main subje
   return themePrompts[theme] || themePrompts.holiday;
 }
 
+/**
+ * Detect if the user explicitly requested text in the icon.
+ * Returns a TEXT IN ICON instruction block if found, empty string otherwise.
+ */
+function detectTextRequest(description: string): string {
+  const patterns = [
+    /with\s+["']?(\w[\w\s]*?)["']?\s+text/i,
+    /text\s+(?:that\s+)?(?:says?|reading|showing)\s+["']?(.+?)["']?(?:\s+on|\s*$)/i,
+    /include\s+(?:the\s+)?(?:text|word|name)\s+["']?(.+?)["']?(?:\s+on|\s+in|\s*$)/i,
+    /["'](\w[\w\s]*?)["']\s+(?:text|written|displayed)/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = description.match(pattern);
+    if (match && match[1]) {
+      const extractedText = match[1].trim();
+      return `
+
+TEXT IN ICON:
+The user has specifically requested text in this icon. Include the text "${extractedText}" prominently and legibly in the icon design. Make it an integral part of the composition — clean, well-kerned typography that looks intentionally designed, not slapped on. The text should be readable even at 60x60 pixels.`;
+    }
+  }
+
+  return "";
+}
+
 export function buildCreatePrompt(
   appName: string,
   appDescription: string,
@@ -106,6 +132,9 @@ export function buildCreatePrompt(
   const genreGuidance = GENRE_GUIDANCE[genre] || "";
   const genreBlock = genreGuidance ? `\nGENRE-SPECIFIC GUIDANCE:\n${genreGuidance}\n` : "";
 
+  // Detect if user explicitly requested text in the icon
+  const textInstruction = detectTextRequest(appDescription);
+
   return `${ICON_DESIGN_LANGUAGE}
 
 YOUR TASK — CREATE A NEW APP ICON FROM SCRATCH:
@@ -121,7 +150,7 @@ Category: ${genre}${resolvedStyle ? `\nStyle direction: ${resolvedStyle}` : ""}
 ${genreBlock}
 Design an icon that instantly communicates "${appName}" at a glance. Choose a single bold visual metaphor for what the app does — one hero element that captures the essence of the product. Make it vibrant, memorable, and unmistakably professional. The icon should feel like it was designed by a premium agency and polished to pixel perfection.
 
-The output must be a fully opaque 1024×1024 square image with artwork extending to all four edges — no internal rounded rectangle, no transparency. Ready to ship to the App Store as-is.`;
+The output must be a fully opaque 1024×1024 square image with artwork extending to all four edges — no internal rounded rectangle, no transparency. Ready to ship to the App Store as-is.${textInstruction}`;
 }
 
 // ---------------------------------------------------------------------------
