@@ -63,11 +63,15 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const authResult = await requireAuth();
   if (isAuthError(authResult)) return authResult;
-  const { userId } = authResult;
+  const { userId, plan } = authResult;
 
   const rl3 = await checkGeneralRateLimit(userId);
   if (!rl3.allowed) {
     return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
+  }
+
+  if (plan !== "studio") {
+    return apiError(ErrorCode.FORBIDDEN, "API keys are only available on the Studio plan.", 403);
   }
 
   const { searchParams } = new URL(request.url);
