@@ -73,8 +73,10 @@ export default auth(async (req) => {
 
   // Allow public paths
   if (isPublic(pathname)) {
-    // Rate limit auth endpoints to slow brute-force attacks
-    if (pathname.startsWith("/api/auth")) {
+    // Rate limit auth sign-in POST only (not session checks, callbacks, CSRF tokens)
+    // Auth.js fires multiple internal subrequests per sign-in flow — rate-limiting
+    // all of them causes false positives on normal sign-in/sign-out.
+    if (pathname.startsWith("/api/auth/signin") && req.method === "POST") {
       const ip =
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
         req.headers.get("x-real-ip") ||
@@ -88,6 +90,8 @@ export default auth(async (req) => {
           )
         );
       }
+    }
+    if (pathname.startsWith("/api/auth")) {
       const response = addSecurityHeaders(NextResponse.next());
       response.headers.set(
         "Cache-Control",
