@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { getUsage } from "@/lib/credits";
 import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
+import { isGenerationBlocked } from "@/lib/killswitch";
 import { apiError, ErrorCode } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { users, subscriptions, generations } from "@/lib/db/schema";
@@ -17,7 +18,8 @@ export async function GET() {
     return apiError(ErrorCode.RATE_LIMITED, "Too many requests.", 429);
   }
 
-  const [user, subscription, usage, recentGenerations] = await Promise.all([
+  const plan = authResult.plan;
+  const [user, subscription, usage, recentGenerations, killCheck] = await Promise.all([
     db.query.users.findFirst({ where: eq(users.id, userId) }),
     db.query.subscriptions.findFirst({ where: eq(subscriptions.userId, userId) }),
     getUsage(userId),
@@ -26,6 +28,7 @@ export async function GET() {
       orderBy: [desc(generations.createdAt)],
       limit: 10,
     }),
+    isGenerationBlocked(plan),
   ]);
 
   return NextResponse.json({
@@ -55,5 +58,6 @@ export async function GET() {
       creditsCost: g.creditsCost,
       createdAt: g.createdAt,
     })),
+    generationDisabled: killCheck.blocked ? killCheck.reason : null,
   });
 }
