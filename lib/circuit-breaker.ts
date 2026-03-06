@@ -46,8 +46,15 @@ export async function recordGenerationOutcome(
     if (anySucceeded) {
       await handleSuccess();
     } else {
-      // All terminal results are failures
-      await handleFailure();
+      // Only count as infrastructure failure if it's NOT a content filter rejection.
+      // "Failed to generate image" = Gemini content/safety filter (user's prompt was blocked).
+      // These are expected for copyrighted characters, NSFW, etc. — not an outage.
+      const isContentRejection = terminal.every(
+        (r) => r.error === "Failed to generate image." || r.error === "Failed to generate image"
+      );
+      if (!isContentRejection) {
+        await handleFailure();
+      }
     }
   } catch (err) {
     // Fail-open: circuit breaker errors never block generation
