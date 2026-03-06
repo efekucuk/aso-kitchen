@@ -94,12 +94,6 @@ export async function getPresignedUrl(
   const key = extractR2Key(keyOrUrl);
   if (!key) return keyOrUrl; // Not an R2 URL, return as-is (e.g. Replicate CDN)
 
-  // Prefer public URL if configured — avoids CORS issues with presigned URLs
-  if (PUBLIC_URL) {
-    return `${PUBLIC_URL}/${key}`;
-  }
-
-  // Fallback to presigned URLs when no public URL is configured
   // Check cache — use 5-minute buffer before actual expiry
   const cached = presignedUrlCache.get(key);
   if (cached && cached.expiry > Date.now()) {
