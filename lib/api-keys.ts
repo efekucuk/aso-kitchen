@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { apiKeys } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
+import crypto from "crypto";
 
 const API_KEY_PREFIX = "ask_";
 
@@ -38,6 +39,7 @@ export async function generateApiKey(
 
 /**
  * Validate an API key. Returns the user ID if valid, null otherwise.
+ * Uses timing-safe comparison to prevent timing attacks.
  */
 export async function validateApiKey(
   rawKey: string
@@ -47,33 +49,40 @@ export async function validateApiKey(
   }
 
   const hashedKey = await hashKey(rawKey);
+  const inputHashBuffer = Buffer.from(hashedKey, "hex");
 
-  const key = await db.query.apiKeys.findFirst({
+  // Query by prefix to narrow candidates, then timing-safe compare
+  const prefix = rawKey.slice(0, 12);
+  const candidates = await db.query.apiKeys.findMany({
     where: and(
-      eq(apiKeys.hashedKey, hashedKey),
+      eq(apiKeys.prefix, prefix),
       eq(apiKeys.revoked, false)
     ),
   });
 
-  if (!key) return null;
+  const match = candidates.find((candidate) => {
+    const candidateHashBuffer = Buffer.from(candidate.hashedKey, "hex");
+    if (inputHashBuffer.length !== candidateHashBuffer.length) return false;
+    return crypto.timingSafeEqual(inputHashBuffer, candidateHashBuffer);
+  });
+
+  if (!match) return null;
 
   // Check expiry
-  if (key.expiresAt && key.expiresAt < new Date()) {
+  if (match.expiresAt && match.expiresAt < new Date()) {
     return null;
   }
 
   // Update last used timestamp (fire and forget)
   db.update(apiKeys)
     .set({ lastUsedAt: new Date() })
-    .where(eq(apiKeys.id, key.id))
+    .where(eq(apiKeys.id, match.id))
     .catch(() => {});
 
   // Get user plan — reject if user was deleted
+  const { users } = await import("@/lib/db/schema");
   const user = await db.query.users.findFirst({
-    where: eq(
-      (await import("@/lib/db/schema")).users.id,
-      key.userId
-    ),
+    where: eq(users.id, match.userId),
   });
 
   if (!user) {
@@ -81,7 +90,7 @@ export async function validateApiKey(
   }
 
   return {
-    userId: key.userId,
+    userId: match.userId,
     plan: user.plan || "free",
   };
 }

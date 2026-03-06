@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { checkAuthRateLimit } from "@/lib/rate-limit-redis";
 
 const publicPaths = [
   "/auth/signin",
@@ -18,6 +19,8 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.dev https://replicate.delivery https://pbxt.replicate.delivery https://*.mzstatic.com https://lh3.googleusercontent.com; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com; font-src 'self'; object-src 'none'; base-uri 'self'",
 };
 
 function isPublic(pathname: string): boolean {
@@ -65,11 +68,33 @@ function isAdminEmail(email: string | null | undefined): boolean {
   return adminEmails.includes(email.toLowerCase());
 }
 
-export default auth((req) => {
+export default auth(async (req) => {
   const { pathname } = req.nextUrl;
 
   // Allow public paths
   if (isPublic(pathname)) {
+    // Rate limit auth endpoints to slow brute-force attacks
+    if (pathname.startsWith("/api/auth")) {
+      const ip =
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        "unknown";
+      const rl = await checkAuthRateLimit(ip);
+      if (!rl.allowed) {
+        return addSecurityHeaders(
+          NextResponse.json(
+            { error: "Too many requests", code: "RATE_LIMITED" },
+            { status: 429 }
+          )
+        );
+      }
+      const response = addSecurityHeaders(NextResponse.next());
+      response.headers.set(
+        "Cache-Control",
+        "no-store, no-cache, must-revalidate"
+      );
+      return response;
+    }
     return addSecurityHeaders(NextResponse.next());
   }
 
