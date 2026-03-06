@@ -2,7 +2,7 @@
 
 **Project:** ASO Kitchen
 **Status:** Active (live product)
-**Last activity:** 2026-03-06 - Completed quick task 1 (security vulnerability fixes)
+**Last activity:** 2026-03-06 - Completed quick task 2 (free users keep images forever)
 
 ## Current Position
 
@@ -13,6 +13,7 @@ Product is live at https://aso.kitchen. Using GSD quick tasks for maintenance an
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 1 | Fix security vulnerabilities from audit | 2026-03-06 | 67ec214 | [1-fix-security-vulnerabilities-from-audit](./quick/1-fix-security-vulnerabilities-from-audit/) |
+| 2 | Allow free users to keep images forever | 2026-03-06 | 5c2182e | [2-allow-free-users-to-keep-images-forever-](./quick/2-allow-free-users-to-keep-images-forever-/) |
 
 ### Decisions
 
