@@ -41,6 +41,7 @@ export interface GenerationResult {
   imageUrl?: string;
   predictionId?: string;
   status: "succeeded" | "processing" | "starting" | "failed";
+  error?: string;
   resolution?: Resolution;
 }
 
