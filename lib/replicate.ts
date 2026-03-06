@@ -34,6 +34,7 @@ export interface PredictionResult {
   imageUrl?: string;
   predictionId?: string;
   status: "succeeded" | "processing" | "starting" | "failed";
+  error?: string;
   metrics?: ReplicateMetrics;
 }
 
@@ -80,6 +81,14 @@ export async function createPrediction(
       return {
         imageUrl: data.output,
         status: "succeeded" as const,
+      };
+    }
+
+    if (data.status === "failed") {
+      return {
+        predictionId: data.id,
+        status: "failed" as const,
+        error: data.error || "Generation failed",
       };
     }
 
@@ -188,7 +197,7 @@ export async function pollPrediction(id: string): Promise<PredictionResult> {
   }
 
   if (data.status === "failed") {
-    return { status: "failed", metrics };
+    return { status: "failed", error: data.error || "Generation failed", metrics };
   }
 
   return {

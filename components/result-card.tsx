@@ -127,8 +127,13 @@ export function ResultCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: index * 0.1, duration: 0.3 }}
       >
-        <div className="relative aspect-square icon-squircle bg-destructive/5 flex flex-col items-center justify-center gap-3 ring-1 ring-inset ring-destructive/30">
-          <p className="text-sm text-destructive">Oops, this one failed</p>
+        <div className="relative aspect-square icon-squircle bg-destructive/5 flex flex-col items-center justify-center gap-3 ring-1 ring-inset ring-destructive/30 px-4 text-center">
+          <p className="text-sm text-destructive">
+            {result.error?.includes("Failed to generate image")
+              ? "Couldn't generate — try rewording your prompt (copyrighted characters may be blocked)"
+              : "Oops, this one failed"}
+          </p>
+          <p className="text-[11px] text-muted-foreground">Credits refunded</p>
           {onRetry && (
             <button
               onClick={() => { if (!generating) onRetry(); }}
