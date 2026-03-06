@@ -12,8 +12,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@/components/visually-hidden";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, X } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useUsage } from "@/lib/use-usage";
 import type { HistoryItem, Resolution } from "@/lib/types";
 
 interface WorkspaceProps {
@@ -42,6 +43,7 @@ export function Workspace({
   recentHistory,
 }: WorkspaceProps) {
   const [state] = useWorkspace();
+  const { usage } = useUsage();
   const [dismissedErrorMsg, setDismissedErrorMsg] = useState<string | null>(null);
   const [mockupUrl, setMockupUrl] = useState<string | null>(null);
 
@@ -90,6 +92,16 @@ export function Workspace({
 
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0">
+      {/* Generation disabled banner */}
+      {usage?.generationDisabled && (
+        <div className="mx-6 mt-4 flex items-center gap-3 rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-3">
+          <AlertTriangle className="h-4 w-4 text-yellow-500 shrink-0" />
+          <p className="text-sm text-yellow-200">
+            Generation is temporarily paused — we&apos;re looking into it. Your credits are safe.
+          </p>
+        </div>
+      )}
+
       {/* Error banner */}
       {showError && (
         <div className="mx-6 mt-4 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">

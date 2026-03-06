@@ -10,6 +10,7 @@ interface UsageData {
   plan: string;
   billingInterval: "monthly" | "yearly" | null;
   currentPeriodEnd: string | null;
+  generationDisabled: string | null;
 }
 
 interface UsageContextValue {
@@ -38,6 +39,7 @@ export function UsageProvider({ children }: { children: ReactNode }) {
             plan: data.plan || "free",
             billingInterval: data.subscription?.billingInterval || null,
             currentPeriodEnd: data.subscription?.currentPeriodEnd || null,
+            generationDisabled: data.generationDisabled || null,
           });
         }
       })
