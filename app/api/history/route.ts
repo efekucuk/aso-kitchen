@@ -4,7 +4,7 @@ import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { apiError, ErrorCode } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { generations, generationResults } from "@/lib/db/schema";
-import { eq, desc, and, gte } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { getPresignedUrls } from "@/lib/r2";
 
 export async function GET(request: NextRequest) {
@@ -21,15 +21,7 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
   const offset = parseInt(searchParams.get("offset") || "0", 10);
 
-  // Free users: 24h history only
-  const timeFilter =
-    plan === "free"
-      ? gte(generations.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000))
-      : undefined;
-
-  const where = timeFilter
-    ? and(eq(generations.userId, userId), timeFilter)
-    : eq(generations.userId, userId);
+  const where = eq(generations.userId, userId);
 
   const items = await db.query.generations.findMany({
     where,

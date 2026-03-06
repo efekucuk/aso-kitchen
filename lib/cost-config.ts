@@ -38,7 +38,7 @@ export const PLAN_DISPLAY = {
     features: [
       "10 credits/month",
       "1 seasonal theme",
-      "24-hour history",
+      "Unlimited history",
     ],
   },
   pro: {
