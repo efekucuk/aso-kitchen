@@ -137,20 +137,15 @@ export function buildCreatePrompt(
 
   return `${ICON_DESIGN_LANGUAGE}
 
-YOUR TASK — CREATE A NEW APP ICON FROM SCRATCH:
-Design a completely new app icon for the following app. The icon should communicate what the app does within a single glance and look like it belongs in the top 10 of the App Store charts — the kind of icon that catches your eye while scrolling and makes you want to tap it.
-
-REFERENCE — WHAT MAKES ICONIC APP ICONS WORK:
-Study the design logic of these top icons: Clash Royale uses a bold character close-up with rich depth and an instantly recognizable silhouette. Instagram distills its brand into a simple gradient behind clean line-art. Spotify is pure brand color with a single graphic element. Duolingo fills the frame with an expressive character face. Candy Crush combines vibrant colors with a clear, playful focal point. Each of these reads perfectly at 60px and is stunning at 1024px.
+YOUR TASK — CREATE A NEW APP ICON:
+Design an icon for this app that belongs in the top 10 of its App Store category.
 
 APP DETAILS:
 Name: ${appName}
 Description: ${appDescription}
-Category: ${genre}${resolvedStyle ? `\nStyle direction: ${resolvedStyle}` : ""}
+Category: ${genre}${resolvedStyle ? `\nStyle: ${resolvedStyle}` : ""}
 ${genreBlock}
-Design an icon that instantly communicates "${appName}" at a glance. Choose a single bold visual metaphor for what the app does — one hero element that captures the essence of the product. Make it vibrant, memorable, and unmistakably professional. The icon should feel like it was designed by a premium agency and polished to pixel perfection.
-
-The output must be a fully opaque 1024×1024 square image with artwork extending to all four edges — no internal rounded rectangle, no transparency. Ready to ship to the App Store as-is.${textInstruction}`;
+Choose a single bold visual metaphor that communicates "${appName}" at a glance. One hero element, instantly readable at 60px, stunning at 1024px. The output must be a fully opaque 1024×1024 square with artwork edge-to-edge.${textInstruction}`;
 }
 
 // ---------------------------------------------------------------------------
