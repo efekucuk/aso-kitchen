@@ -8,6 +8,20 @@ import type {
   Resolution,
 } from "@/lib/types";
 
+/** Safely parse a fetch response as JSON, throwing a clear error if the response is HTML or non-JSON. */
+async function safeJson<T = unknown>(res: Response): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      res.ok
+        ? "Invalid response from server"
+        : `Server error (${res.status})`
+    );
+  }
+}
+
 export function useGeneration() {
   const [results, setResults] = useState<GenerationResult[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -48,6 +62,7 @@ export function useGeneration() {
 
       const promises = polling.map((item) =>
         (async () => {
+          let consecutiveErrors = 0;
           for (let attempt = 0; attempt < 60; attempt++) {
             if (signal.aborted) return;
             await new Promise((r) => setTimeout(r, 2000));
@@ -57,7 +72,8 @@ export function useGeneration() {
               const res = await fetch(`/api/poll/${item.predictionId}`, {
                 signal,
               });
-              const data = await res.json();
+              const data = await safeJson<GenerationResult>(res);
+              consecutiveErrors = 0;
               if (data.status === "succeeded" || data.status === "failed") {
                 updated[item.index] = data;
                 setResults([...updated]);
@@ -65,9 +81,19 @@ export function useGeneration() {
               }
             } catch (err) {
               if (err instanceof DOMException && err.name === "AbortError") return;
-              break;
+              consecutiveErrors++;
+              if (consecutiveErrors >= 3) {
+                // 3 consecutive poll errors — mark as failed so UI doesn't stay stuck
+                updated[item.index] = { status: "failed" as const };
+                setResults([...updated]);
+                return;
+              }
+              // Transient error — keep retrying
             }
           }
+          // Exhausted all attempts — mark as failed
+          updated[item.index] = { status: "failed" as const };
+          setResults([...updated]);
         })()
       );
 
@@ -100,7 +126,7 @@ export function useGeneration() {
           signal: controller.signal,
         });
 
-        const data = await res.json();
+        const data = await safeJson<{ error?: string; code?: string; generationId?: string; results?: GenerationResult[] }>(res);
         if (!res.ok) {
           const message = getFriendlyError(data);
           setError(message);
@@ -112,10 +138,10 @@ export function useGeneration() {
           setCurrentGenerationId(data.generationId);
         }
 
-        setResults(data.results);
-        pollIncomplete(data.results, controller.signal);
+        setResults(data.results!);
+        pollIncomplete(data.results!, controller.signal);
         return {
-          results: data.results as GenerationResult[],
+          results: data.results!,
           generationId: data.generationId as string | undefined,
         };
       } catch (err) {
@@ -155,7 +181,7 @@ export function useGeneration() {
           signal: controller.signal,
         });
 
-        const data = await res.json();
+        const data = await safeJson<{ error?: string; results: GenerationResult[] }>(res);
         if (!res.ok) throw new Error(data.error || "Retry failed");
 
         const result = data.results[0] as GenerationResult;
@@ -166,6 +192,7 @@ export function useGeneration() {
         // Poll if still processing
         if (result.predictionId && result.status !== "succeeded") {
           (async () => {
+            let consecutiveErrors = 0;
             for (let attempt = 0; attempt < 60; attempt++) {
               if (controller.signal.aborted) return;
               await new Promise((r) => setTimeout(r, 2000));
@@ -176,7 +203,8 @@ export function useGeneration() {
                   `/api/poll/${result.predictionId}`,
                   { signal: controller.signal }
                 );
-                const pollData = await pollRes.json();
+                const pollData = await safeJson<GenerationResult>(pollRes);
+                consecutiveErrors = 0;
                 if (
                   pollData.status === "succeeded" ||
                   pollData.status === "failed"
@@ -188,9 +216,19 @@ export function useGeneration() {
                 }
               } catch (err) {
                 if (err instanceof DOMException && err.name === "AbortError") return;
-                break;
+                consecutiveErrors++;
+                if (consecutiveErrors >= 3) {
+                  setResults((prev) =>
+                    prev.map((r, i) => (i === index ? { status: "failed" as const } : r))
+                  );
+                  return;
+                }
               }
             }
+            // Exhausted attempts
+            setResults((prev) =>
+              prev.map((r, i) => (i === index ? { status: "failed" as const } : r))
+            );
           })();
         }
 
@@ -228,7 +266,7 @@ export function useGeneration() {
           signal: controller.signal,
         });
 
-        const data = await res.json();
+        const data = await safeJson<{ error?: string; results: GenerationResult[] }>(res);
         if (!res.ok) throw new Error(data.error || "Refine failed");
 
         const result = data.results[0] as GenerationResult;
@@ -239,6 +277,7 @@ export function useGeneration() {
         // Poll if still processing
         if (result.predictionId && result.status !== "succeeded") {
           (async () => {
+            let consecutiveErrors = 0;
             for (let attempt = 0; attempt < 60; attempt++) {
               if (controller.signal.aborted) return;
               await new Promise((r) => setTimeout(r, 2000));
@@ -249,7 +288,8 @@ export function useGeneration() {
                   `/api/poll/${result.predictionId}`,
                   { signal: controller.signal }
                 );
-                const pollData = await pollRes.json();
+                const pollData = await safeJson<GenerationResult>(pollRes);
+                consecutiveErrors = 0;
                 if (
                   pollData.status === "succeeded" ||
                   pollData.status === "failed"
@@ -261,9 +301,19 @@ export function useGeneration() {
                 }
               } catch (err) {
                 if (err instanceof DOMException && err.name === "AbortError") return;
-                break;
+                consecutiveErrors++;
+                if (consecutiveErrors >= 3) {
+                  setResults((prev) =>
+                    prev.map((r, i) => (i === index ? { status: "failed" as const } : r))
+                  );
+                  return;
+                }
               }
             }
+            // Exhausted attempts
+            setResults((prev) =>
+              prev.map((r, i) => (i === index ? { status: "failed" as const } : r))
+            );
           })();
         }
 
@@ -301,7 +351,7 @@ export function useGeneration() {
           body: JSON.stringify({ imageUrl, prompt, resolution }),
         });
 
-        const data = await res.json();
+        const data = await safeJson<{ error?: string; result: GenerationResult }>(res);
         if (!res.ok) throw new Error(data.error || "Upscale failed");
 
         setResults((prev) =>
