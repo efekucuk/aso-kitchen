@@ -41,6 +41,19 @@ export async function setKillSwitch(
   enabled: boolean
 ): Promise<void> {
   await redis.set(`killswitch:${key}`, String(enabled));
+
+  // When disabling generation killswitch, also reset the circuit breaker
+  // failure counter so it doesn't re-trip on the next single failure
+  if (!enabled && key === "global_generation_disabled") {
+    await Promise.all([
+      redis.del("cb:consecutive_failures"),
+      redis.del("cb:trip_metadata"),
+      redis.del("cb:was_tripped"),
+    ]).catch(() => {}); // best-effort
+  }
+
+  // Invalidate in-memory cache so the change takes effect immediately
+  killSwitchCache = null;
 }
 
 export async function isGenerationBlocked(
