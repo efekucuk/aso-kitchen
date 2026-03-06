@@ -3,8 +3,8 @@ import { requireAuth, isAuthError } from "@/lib/api-auth";
 import { checkGeneralRateLimit } from "@/lib/rate-limit-redis";
 import { getOrCreateCustomer, createCheckoutSession, createTopupCheckoutSession, type TopupTier } from "@/lib/stripe";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { users, subscriptions } from "@/lib/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import { apiError, ErrorCode } from "@/lib/errors";
 
 export async function POST(request: NextRequest) {
@@ -63,6 +63,22 @@ export async function POST(request: NextRequest) {
           400
         );
       }
+
+      // Guard against duplicate subscriptions
+      const existingSub = await db.query.subscriptions.findFirst({
+        where: and(
+          eq(subscriptions.userId, userId),
+          inArray(subscriptions.status, ["active", "trialing", "past_due"])
+        ),
+      });
+      if (existingSub) {
+        return apiError(
+          ErrorCode.VALIDATION_ERROR,
+          "You already have an active subscription. Use the billing portal to manage your plan.",
+          409
+        );
+      }
+
       url = await createCheckoutSession(
         customerId,
         plan,
