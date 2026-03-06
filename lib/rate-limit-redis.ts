@@ -44,6 +44,12 @@ const limiters = {
     prefix: "rl:general",
     analytics: false,
   }),
+  auth: new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(20, "60 s"),
+    prefix: "rl:auth",
+    analytics: false,
+  }),
 };
 
 export interface RateLimitResult {
@@ -101,6 +107,21 @@ export async function checkLookupRateLimit(
     return { allowed: success, remaining, resetAt: reset };
   } catch (error) {
     console.error("Lookup rate limit check failed:", error);
+    return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
+  }
+}
+
+/**
+ * Check rate limit for auth endpoints (20 req/min per IP, stricter to slow brute-force).
+ */
+export async function checkAuthRateLimit(
+  identifier: string
+): Promise<RateLimitResult> {
+  try {
+    const { success, remaining, reset } = await limiters.auth.limit(identifier);
+    return { allowed: success, remaining, resetAt: reset };
+  } catch (error) {
+    console.error("Auth rate limit check failed:", error);
     return { allowed: false, remaining: 0, resetAt: Date.now() + 60_000 };
   }
 }
