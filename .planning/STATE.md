@@ -8,11 +8,11 @@
 
 Product is live at https://aso.kitchen. Using GSD quick tasks for maintenance and improvements.
 
-### Completed Quick Tasks
+### Quick Tasks Completed
 
-| Task | Name | Duration | Date |
-|------|------|----------|------|
-| 1 | Fix security vulnerabilities from audit | 4min | 2026-03-06 |
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 1 | Fix security vulnerabilities from audit | 2026-03-06 | 67ec214 | [1-fix-security-vulnerabilities-from-audit](./quick/1-fix-security-vulnerabilities-from-audit/) |
 
 ### Decisions
 
