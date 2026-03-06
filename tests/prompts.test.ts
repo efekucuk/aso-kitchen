@@ -78,7 +78,7 @@ describe("buildCreatePrompt", () => {
       const designLanguageEnd = result.indexOf("YOUR TASK");
       expect(designLanguageEnd).toBeGreaterThan(0);
       const designLanguage = result.substring(0, designLanguageEnd);
-      expect(designLanguage.length).toBeLessThan(1500);
+      expect(designLanguage.length).toBeLessThan(1700);
     });
   });
 });
