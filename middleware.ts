@@ -20,7 +20,7 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.dev https://replicate.delivery https://pbxt.replicate.delivery https://*.mzstatic.com https://lh3.googleusercontent.com; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com; font-src 'self'; object-src 'none'; base-uri 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.dev https://*.r2.cloudflarestorage.com https://replicate.delivery https://pbxt.replicate.delivery https://*.mzstatic.com https://lh3.googleusercontent.com; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com; font-src 'self'; object-src 'none'; base-uri 'self'",
 };
 
 function isPublic(pathname: string): boolean {
