@@ -1,7 +1,9 @@
 {
-  "functions": {
-    "app/api/**/*.ts": {
-      "maxDuration": 60
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "destination": "https://github.com/efekucuk/aso-kitchen",
+      "permanent": true
     }
-  }
+  ]
 }
